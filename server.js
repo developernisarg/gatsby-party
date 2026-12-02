@@ -365,7 +365,7 @@ app.listen(PORT, '0.0.0.0', () => {
     .flat()
     .filter((i) => i && i.family === 'IPv4' && !i.internal)
     .map((i) => i.address);
-  console.log('\n  âœ¦ The Gatsby Party is open âœ¦\n');
+  console.log('\n  ** The Gatsby Party is open **\n');
   console.log(`  On this computer:  http://localhost:${PORT}`);
   for (const a of addrs) console.log(`  Guests (same Wi-Fi): http://${a}:${PORT}`);
   console.log(`\n  Host page: /host.html    Host PIN: ${config.hostPin}`);
