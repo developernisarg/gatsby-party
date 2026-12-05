@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <title>Inspector's Desk</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <div class="fan"></div>
+      <div class="kicker">Inspector's Desk</div>
+      <h1 id="a-title">The Case of the Missing Envelope</h1>
+      <div class="rule">✦</div>
+    </header>
+
+    <form id="login" class="card">
+      <label for="pin">Inspector's PIN (printed when the server starts)</label>
+      <div class="row">
+        <input id="pin" class="grow" inputmode="numeric" autocomplete="current-password" type="password" required>
+        <button type="submit">Enter</button>
+      </div>
+      <div id="login-error" class="feedback bad"></div>
+    </form>
+
+    <main id="desk" class="hidden">
+      <p class="center small muted">Guests join at <span class="deco" id="guest-url"></span> · <a href="/" target="_blank">open guest view</a></p>
+
+      <div class="card">
+        <h2>Wire Service</h2>
+        <form id="announce-form" class="row">
+          <input id="announce-text" class="grow" maxlength="300" placeholder="The bar is now accepting confessions.">
+          <button type="submit">Announce</button>
+        </form>
+      </div>
+
+      <h2 class="center" style="margin-top:28px">The Rounds</h2>
+      <div id="rounds"></div>
+
+      <div class="card">
+        <div class="spread"><h2 style="margin:0">Standings</h2><span class="live">Live</span></div>
+        <div class="row" style="margin:10px 0 4px">
+          <div class="grow">
+            <label for="lb-after">Show standings to guests</label>
+            <select id="lb-after">
+              <option value="0">Always</option>
+              <option value="1">Once Round I opens</option>
+              <option value="2">Once Round II opens</option>
+              <option value="3">Once Round III opens</option>
+              <option value="-1">Never (Inspector only)</option>
+            </select>
+          </div>
+          <div class="grow">
+            <label for="lb-closed">Points count from</label>
+            <select id="lb-closed">
+              <option value="0">Every open round (fully live)</option>
+              <option value="1">Closed rounds only (no testing answers)</option>
+            </select>
+          </div>
+        </div>
+        <p class="small muted" id="lb-note"></p>
+        <div class="scroll-x">
+          <table>
+            <thead><tr><th></th><th>Witness</th><th class="num">Answers</th><th class="num">Points</th><th></th></tr></thead>
+            <tbody id="board"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Statements</h2>
+        <p class="small muted">Green = counted correct, red = not. Tap a cell to rule on it yourself: accept → reject → back to automatic. ★ marks your rulings. Hover a column for the question and its accepted answers.</p>
+        <div class="scroll-x"><table class="grid-table" id="grid"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Photographs</h2>
+        <div id="photos" class="gallery"></div>
+      </div>
+
+      <form class="card" id="case-form">
+        <h2>The Case File</h2>
+        <label for="c-dept">Department</label>
+        <input id="c-dept" name="department" maxlength="120">
+        <label for="c-no">Case number</label>
+        <input id="c-no" name="caseNo" maxlength="120">
+        <label for="c-title">Title</label>
+        <input id="c-title" name="title" maxlength="160">
+        <label for="c-intro">Case description (blank line = new paragraph; a line starting with "# " = heading)</label>
+        <textarea id="c-intro" name="intro" rows="12" maxlength="8000"></textarea>
+        <div style="margin-top:10px"><button type="submit">Save Case File</button></div>
+      </form>
+
+      <div class="card">
+        <h2>From the Wire</h2>
+        <ul id="feed" class="feed"></ul>
+      </div>
+    </main>
+  </div>
+
+  <!-- Question editor -->
+  <div id="q-modal" class="modal-bg">
+    <form class="card" id="q-form">
+      <h2 id="q-modal-title">Question</h2>
+      <label for="q-prompt">Question</label>
+      <textarea id="q-prompt" rows="3" maxlength="1000" required></textarea>
+      <label for="q-type">Answer style</label>
+      <select id="q-type">
+        <option value="text">Written answer</option>
+        <option value="choice">Multiple choice</option>
+      </select>
+      <div id="q-options-wrap">
+        <label for="q-options">Choices (one per line)</label>
+        <textarea id="q-options" rows="5"></textarea>
+      </div>
+      <label for="q-answers">Accepted answers (one per line; leave empty to settle later)</label>
+      <textarea id="q-answers" rows="3"></textarea>
+      <p class="small muted" id="q-hint"></p>
+      <label for="q-points">Points</label>
+      <input id="q-points" type="number" min="0" max="1000" value="10">
+      <div class="row" style="margin-top:14px">
+        <button type="submit">Save</button>
+        <button type="button" class="ghost" id="q-cancel">Cancel</button>
+        <span id="q-error" class="feedback bad"></span>
+      </div>
+    </form>
+  </div>
+
+  <div id="lightbox" class="lightbox"><img alt=""><div class="cap"></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/common.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

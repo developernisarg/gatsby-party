@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" font-family="'Courier New', Courier, monospace">
+  <rect width="800" height="520" fill="#14120e"/>
+  <g transform="rotate(-1.4 400 260)">
+    <rect x="40" y="34" width="720" height="452" fill="#ece0bf"/>
+    <rect x="52" y="46" width="696" height="428" fill="none" stroke="#a88d4f" stroke-width="1.5"/>
+    <rect x="58" y="52" width="684" height="416" fill="none" stroke="#a88d4f" stroke-width="0.6"/>
+    <text x="400" y="100" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" letter-spacing="7" fill="#4f3c19">WEST EGG TELEGRAPH CO.</text>
+    <line x1="150" y1="116" x2="650" y2="116" stroke="#a88d4f"/>
+    <text x="84" y="150" font-size="16" fill="#5f4f31">TO: WEST EGG POLICE DEPT.</text>
+    <text x="84" y="174" font-size="16" fill="#5f4f31">FROM: THE BANDLEADER</text>
+    <text x="716" y="150" text-anchor="end" font-size="16" fill="#5f4f31">10:58 PM</text>
+    <g font-size="22" fill="#1d1d1d">
+      <rect x="84" y="204" width="574" height="34" fill="#faf6e9"/>
+      <text x="96" y="228">LIGHTS FAILED IN DRAWING ROOM 10:32 STOP</text>
+      <rect x="84" y="250" width="600" height="34" fill="#faf6e9"/>
+      <text x="96" y="274">OUT NINETY SECONDS STOP BAND PLAYED ON STOP</text>
+      <rect x="84" y="296" width="364" height="34" fill="#faf6e9"/>
+      <text x="96" y="320">BAND ALWAYS PLAYS ON STOP</text>
+      <rect x="84" y="342" width="350" height="34" fill="#faf6e9"/>
+      <text x="96" y="366">NOBODY SAW ANYTHING STOP</text>
+      <rect x="84" y="388" width="324" height="34" fill="#faf6e9"/>
+      <text x="96" y="412">EVERYBODY SAYS SO STOP</text>
+    </g>
+    <g transform="rotate(-14 640 390)" fill="none" stroke="#a3312a" stroke-width="3" opacity="0.8">
+      <circle cx="640" cy="390" r="56"/>
+      <circle cx="640" cy="390" r="46" stroke-width="1.5"/>
+      <text x="640" y="385" text-anchor="middle" font-size="15" font-weight="bold" fill="#a3312a" stroke="none" letter-spacing="2">RECEIVED</text>
+      <text x="640" y="405" text-anchor="middle" font-size="11" fill="#a3312a" stroke="none" letter-spacing="1">PRECINCT 9</text>
+    </g>
+  </g>
+</svg>

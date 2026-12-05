@@ -1,8 +1,8 @@
-# The Gatsby Party
+# The Case of the Missing Envelope
 
-A Roaring Twenties party app for one evening: guests join from their phones, solve puzzles for
-points, read clues as the host releases them, and fill a shared photo gallery. Everything updates
-live on every screen.
+A 1920s mystery party app. Guests join from their phones, work through three rounds of evidence
+that the host (the "Inspector") releases during the evening, file answers on one shared statement
+page, and watch a live leaderboard. Everything updates on every screen without refreshing.
 
 ## Run it
 
@@ -11,31 +11,46 @@ npm install
 npm start
 ```
 
-The console prints:
-
-- the address guests open (e.g. `http://192.168.1.20:3000`; phones must be on the same Wi-Fi),
-- the **host PIN** for `/host.html`.
-
-Set your own PIN with the `HOST_PIN` environment variable (PowerShell: `$env:HOST_PIN='1922'; npm start`).
-Change the port with `PORT`. If Windows Firewall asks, allow Node on private networks so phones can connect.
+The console prints the address guests open (phones must be on the same Wi-Fi) and the
+**Inspector's PIN** for `/admin.html`. Choose your own PIN with `ADMIN_PIN`
+(PowerShell: `$env:ADMIN_PIN='1922'; npm start`); change the port with `PORT`.
+If Windows Firewall asks, allow Node on private networks.
 
 ## Guests (`/`)
 
-- **Clues**: the case introduction and every clue the host has released, newest glowing.
-- **Puzzles**: type an answer; case, spacing and punctuation are ignored. First solver gets +50% points.
-- **Photos**: upload from the camera roll with a caption; big photos are shrunk on the phone first.
-- **Scores**: live leaderboard and the "Society Pages" feed of solves and host announcements.
+- **Case**: the case file (story) and the three rounds. Sealed rounds show a lock, or a countdown
+  if the Inspector set a timer.
+- **Round page**: six exhibit tiles. Tap one and it opens to show its text, image or video; arrows
+  move between exhibits, and examined tiles get a stamp. "Enter Your Answers" leads to the statement.
+- **Statement**: one page holding the questions of every open round. Answers can be amended as often
+  as guests like until the Inspector closes that round. Guests are never told whether they are right.
+- **Standings**: live leaderboard, shown once Round II opens (configurable).
+- **Photos**: a shared photo wall.
 
-## Host (`/host.html`)
+## The Inspector (`/admin.html`)
 
-- Release / hide / edit / add clues and puzzles (hidden ones are invisible to guests until released).
-- Send announcements that pop up on every phone.
-- Adjust scores, remove guests, remove photos.
-- Edit the party title and introduction.
+- **Release** each round by hand, or **set a timer** so it opens by itself.
+- **Close answers** on a round to make statements for it final; **re-seal** a round to hide it again.
+- **Edit every exhibit**: label, title, text, and upload an image or video (MP4 is safest; iPhone
+  `.MOV` files may not play on Android phones).
+- **Questions** per round: written answers (case, spacing and punctuation ignored; one typo forgiven
+  on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
+  question later. The starter "Wager" works that way: set its answer when the envelope is opened and
+  the standings update live.
+- **Statements table**: every guest's answers, green or red. Tap a cell to accept or reject an answer
+  yourself (for creative spellings).
+- **Standings settings**: when guests see them, and whether points count from every open round
+  (fully live) or only closed rounds. With fully live scoring a guest could change an answer and watch
+  their score move; closing each round as the next opens, or choosing "closed rounds only", prevents that.
+- Wire-service announcements to every phone, case-file text, guest and photo moderation.
 
 ## Content
 
-The starter mystery, *The Case of Daisy's Missing Pearls*, lives in `seed.js` (the thief is in the
-answers of the last puzzle, so don't show guests this file). It is copied into `data/state.json` on
-first start; after that, edit through the host page. To start a fresh party, stop the server and
-delete `data/state.json` (photos are in `data/uploads/`).
+The starter case lives in `seed.js` (it contains the solution, so keep it away from guests). It is
+copied into `data/state.json` on first start; after that, edit everything from the Inspector's Desk.
+To start over, stop the server and delete `data/state.json`. Uploaded images, videos and photos are
+in `data/uploads/`. Party data from the first version of the app is backed up automatically as
+`data/state-v1-backup-*.json` the first time this version starts.
+
+Tip: the starter mystery ends with the envelope hidden inside the piano. If you hide the real envelope
+somewhere at the party, change the Round III answers and exhibits to match.

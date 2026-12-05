@@ -1,20 +1,50 @@
-// Shared helpers for the guest and host pages.
+// Shared helpers for the guest page and the Inspector's desk.
+
+const $ = (id) => document.getElementById(id);
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const roman = (n) => ROMAN[n] || String(n);
+
 function timeOf(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
+function countdown(ms) {
+  if (ms <= 0) return 'any moment';
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${sec}`;
+}
+
+// Plain text -> paragraphs. A line starting with "# " becomes a small heading.
+function richText(text) {
+  return String(text || '')
+    .split(/\n\s*\n|\n(?=# )/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const lines = block.split('\n');
+      let html = '';
+      if (lines[0].startsWith('# ')) html += `<h3>${esc(lines.shift().slice(2))}</h3>`;
+      if (lines.length) html += `<p>${lines.map(esc).join('<br>')}</p>`;
+      return html;
+    })
+    .join('');
+}
+
 let toastTimer;
 function toast(msg) {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
 }
 
 async function api(path, { method = 'GET', body, headers = {} } = {}) {
@@ -30,7 +60,25 @@ async function api(path, { method = 'GET', body, headers = {} } = {}) {
   return data;
 }
 
-// Calls onChange whenever the server reports a new version. Reconnects on its own.
+// Upload with a progress callback (fetch cannot report upload progress).
+function uploadWithProgress(path, formData, headers, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', path);
+    for (const [k, v] of Object.entries(headers || {})) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.error || `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('Upload failed. Check the connection.'));
+    xhr.send(formData);
+  });
+}
+
+// Calls onChange whenever the server reports a new version. EventSource reconnects on its own.
 function subscribe(onChange) {
   let last = null;
   const es = new EventSource('/api/events');
@@ -44,17 +92,17 @@ function subscribe(onChange) {
 }
 
 function openLightbox(url, caption) {
-  const lb = document.getElementById('lightbox');
+  const lb = $('lightbox');
   lb.querySelector('img').src = url;
   lb.querySelector('.cap').textContent = caption || '';
   lb.classList.add('open');
 }
 document.addEventListener('click', (e) => {
-  const lb = document.getElementById('lightbox');
+  const lb = $('lightbox');
   if (lb && lb.classList.contains('open') && lb.contains(e.target)) lb.classList.remove('open');
 });
 
-// Shrink big phone photos before upload (keeps GIFs untouched).
+// Shrink big phone photos before upload (GIFs untouched).
 async function shrinkImage(file, maxSide = 1800) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
   try {
@@ -70,4 +118,10 @@ async function shrinkImage(file, maxSide = 1800) {
   } catch {
     return file;
   }
+}
+
+function mediaHtml(media, alt) {
+  if (!media) return '';
+  if (media.type === 'video') return `<video src="${esc(media.url)}" controls playsinline preload="metadata"></video>`;
+  return `<img src="${esc(media.url)}" alt="${esc(alt || '')}">`;
 }
