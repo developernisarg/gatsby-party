@@ -116,7 +116,7 @@ function tileEditor(r, t, j) {
       <label>Text</label><textarea name="text" rows="4" maxlength="6000"></textarea>
       <div class="preview"></div>
       <div class="row" style="margin-top:10px">
-        <label class="btn small ghost" style="margin:0">Upload image / video<input type="file" accept="image/*,video/*" hidden data-act="media"></label>
+        <label class="btn small ghost" style="margin:0">Upload image / video (several images = gallery)<input type="file" accept="image/*,video/*" multiple hidden data-act="media"></label>
         <button type="button" class="small danger t-del" data-act="media-del">Remove media</button>
         <button type="submit" class="small">Save text</button>
       </div>
@@ -148,10 +148,10 @@ function updateRound(r) {
   for (const t of r.tiles) {
     const f = box.querySelector(`form[data-tid="${t.id}"]`);
     fill(f, t);
-    f.querySelector('.t-type').textContent = t.media ? (t.media.type === 'video' ? 'Video' : 'Image') : 'Text only';
+    f.querySelector('.t-type').textContent = t.media ? (t.media.type === 'video' ? 'Video' : t.media.type === 'gallery' ? `Gallery of ${t.media.items.length} images` : 'Image') : 'Text only';
     f.querySelector('.t-del').classList.toggle('hidden', !t.media);
     const pv = f.querySelector('.preview');
-    const url = t.media?.url || '';
+    const url = t.media ? (t.media.items || [t.media]).map((m) => m.url).join(' ') : '';
     if (pv.dataset.url !== url) {
       pv.dataset.url = url;
       pv.innerHTML = mediaHtml(t.media, t.title);
@@ -320,16 +320,17 @@ document.addEventListener('change', async (e) => {
   if (e.target.matches('input[type="file"][data-act="media"]')) {
     const input = e.target;
     const f = input.closest('form');
-    const file = input.files[0];
+    const files = [...input.files];
+    const file = files[0];
     if (!file) return;
     const bar = f.querySelector('.progress');
     const msg = f.querySelector('.t-msg');
     bar.classList.remove('hidden');
     msg.className = 'feedback small t-msg';
-    msg.textContent = `Uploading ${file.name}…`;
+    msg.textContent = files.length > 1 ? `Uploading ${files.length} images as a gallery…` : `Uploading ${file.name}…`;
     try {
       const fd = new FormData();
-      fd.append('file', file);
+      files.forEach((x) => fd.append('file', x));
       await uploadWithProgress(`/api/admin/rounds/${f.dataset.rid}/tiles/${f.dataset.tid}/media`, fd, pinHeader(), (p) => {
         bar.firstElementChild.style.width = `${Math.round(p * 100)}%`;
       });

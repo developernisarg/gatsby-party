@@ -185,7 +185,8 @@ function tileHtml(t, i) {
   const m = (t.label || '').match(/^(.*\S)\s+(\S{1,3})$/);
   const letter = m ? m[2] : String.fromCharCode(65 + i);
   const kicker = m ? m[1] : t.label;
-  const type = t.media?.type === 'video' ? '🎞 Film' : t.media?.type === 'image' ? '📷 Photograph' : '📜 Document';
+  const type = t.media?.type === 'video' ? '🎞 Film' : t.media?.type === 'image' ? '📷 Photograph'
+    : t.media?.type === 'gallery' ? `📷 ${t.media.items.length} Photographs` : '📜 Document';
   return `
     <button class="tile ${seenTiles.has(t.id) ? 'seen' : ''}" data-tile="${i}" aria-label="${esc(t.label)}: ${esc(t.title)}">
       <span class="t-kicker">${esc(kicker || 'Exhibit')}</span>
@@ -373,7 +374,7 @@ function showExhibit() {
   $('viewer-kicker').textContent = `Round ${roman(r.number)} · ${t.label}`;
   $('viewer-title').textContent = t.title;
   $('viewer-body').innerHTML =
-    (t.media ? `<div class="media">${mediaHtml(t.media, t.title)}</div>` : '') +
+    (t.media ? `<div class="media ${t.media.type === 'gallery' ? 'stack' : ''}">${mediaHtml(t.media, t.title)}</div>` : '') +
     (t.text ? `<div class="paper">${esc(t.text)}</div>` : '');
   $('viewer-body').scrollTop = 0;
   // Tall images (a stack of screenshots) show at full width and scroll, instead of shrinking to fit.
@@ -398,7 +399,11 @@ function closeViewer() {
 $('viewer-close').addEventListener('click', closeViewer);
 $('viewer-prev').addEventListener('click', () => { viewer.idx -= 1; showExhibit(); });
 $('viewer-next').addEventListener('click', () => { viewer.idx += 1; showExhibit(); });
-$('viewer').addEventListener('click', (e) => { if (e.target === $('viewer')) closeViewer(); });
+$('viewer').addEventListener('click', (e) => {
+  if (e.target === $('viewer')) return closeViewer();
+  const img = e.target.closest('.media img[data-zoom]');
+  if (img) openLightbox(img.dataset.zoom, img.alt); // tap a picture to see it full screen
+});
 document.addEventListener('keydown', (e) => {
   if (!$('viewer').classList.contains('open')) return;
   if (e.key === 'Escape') closeViewer();

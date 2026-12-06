@@ -49,7 +49,10 @@ module.exports = {
           label: 'Exhibit D',
           title: 'Urgent Texts',
           text: '',
-          media: { type: 'image', url: '/uploads/exhibit-d-whatsapp.png', from: 'images/exhibit-d-whatsapp.png' },
+          media: {
+            type: 'gallery',
+            items: [1, 2, 3].map((n) => ({ type: 'image', url: `/uploads/exhibit-d-whatsapp-${n}.png`, from: `images/exhibit-d-whatsapp-${n}.png` })),
+          },
         },
         blank('Exhibit E'),
         blank('Exhibit F'),

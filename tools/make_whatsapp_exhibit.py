@@ -124,13 +124,5 @@ with sync_playwright() as p:
         pg.set_content(page(shot))
         pg.wait_for_timeout(300)
         pg.screenshot(path=str(OUT / f'exhibit-d-whatsapp-{n}.png'))
-    # The exhibit tile holds one image: stack the three screenshots in one tall image.
-    imgs = ''.join(f'<img src="exhibit-d-whatsapp-{n}.png">' for n in range(1, len(SHOTS) + 1))
-    stack = OUT / '_stack.html'
-    stack.write_text(f'<!doctype html><style>body{{margin:0;background:#111;width:390px;padding:0}}img{{display:block;width:390px;margin:0 0 14px}}img:last-child{{margin:0}}</style>{imgs}', encoding='utf-8')
-    pg.goto(stack.as_uri())
-    pg.wait_for_timeout(300)
-    pg.screenshot(path=str(OUT / 'exhibit-d-whatsapp.png'), full_page=True)
-    stack.unlink()
     b.close()
 print('done')

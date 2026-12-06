@@ -122,6 +122,10 @@ async function shrinkImage(file, maxSide = 1800) {
 
 function mediaHtml(media, alt) {
   if (!media) return '';
+  if (media.type === 'gallery') {
+    const n = media.items.length;
+    return media.items.map((m, i) => `<figure class="g-item">${mediaHtml(m, `${alt || ''} (${i + 1} of ${n})`)}<figcaption>${i + 1} / ${n}</figcaption></figure>`).join('');
+  }
   if (media.type === 'video') return `<video src="${esc(media.url)}" controls playsinline preload="metadata"></video>`;
-  return `<img src="${esc(media.url)}" alt="${esc(alt || '')}">`;
+  return `<img src="${esc(media.url)}" alt="${esc(alt || '')}" data-zoom="${esc(media.url)}">`;
 }

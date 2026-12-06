@@ -41,6 +41,10 @@ function loadConfig() {
 // A seed media entry with 'from' is a file in the app folder, copied into the uploads folder.
 function seedMedia(m) {
   if (!m) return null;
+  if (m.type === 'gallery') {
+    const items = (m.items || []).map(seedMedia).filter(Boolean);
+    return items.length ? { type: 'gallery', items } : null;
+  }
   if (m.from) {
     const src = path.join(__dirname, m.from);
     if (!fs.existsSync(src)) return null;
@@ -314,6 +318,12 @@ function makeUpload(types, maxBytes) {
 const photoUpload = makeUpload(IMAGE_TYPES, 20 * 1024 * 1024);
 const mediaUpload = makeUpload({ ...IMAGE_TYPES, ...VIDEO_TYPES }, 500 * 1024 * 1024);
 
+// Every uploaded file a tile's media uses (a gallery holds several).
+function removeMedia(media) {
+  if (!media) return;
+  for (const m of media.type === 'gallery' ? media.items || [] : [media]) removeUpload(m.url);
+}
+
 function removeUpload(url) {
   if (typeof url === 'string' && url.startsWith('/uploads/')) {
     fs.rm(path.join(UPLOAD_DIR, path.basename(url)), { force: true }, () => {});
@@ -482,10 +492,17 @@ admin.post('/rounds/:rid/tiles/:tid/media', (req, res) => {
   if (!r) return;
   const t = getTile(r, req, res);
   if (!t) return;
-  runUpload(mediaUpload.single('file'), req, res, () => {
-    if (!req.file) return res.status(400).json({ error: 'Choose an image (JPEG, PNG, GIF, WebP) or a video (MP4, WebM, MOV).' });
-    if (t.media) removeUpload(t.media.url);
-    t.media = { type: req.file.mimetype.startsWith('video/') ? 'video' : 'image', url: `/uploads/${req.file.filename}` };
+  // One file: an image or a video. Several images: a gallery, shown one after another.
+  runUpload(mediaUpload.array('file', 12), req, res, () => {
+    const files = req.files || [];
+    if (!files.length) return res.status(400).json({ error: 'Choose an image (JPEG, PNG, GIF, WebP) or a video (MP4, WebM, MOV).' });
+    const one = (f) => ({ type: f.mimetype.startsWith('video/') ? 'video' : 'image', url: `/uploads/${f.filename}` });
+    if (files.length > 1 && files.some((f) => f.mimetype.startsWith('video/'))) {
+      files.forEach((f) => removeUpload(`/uploads/${f.filename}`));
+      return res.status(400).json({ error: 'Several files make a gallery of images; upload a video on its own.' });
+    }
+    removeMedia(t.media);
+    t.media = files.length > 1 ? { type: 'gallery', items: files.map(one) } : one(files[0]);
     changed();
     res.json({ ok: true, media: t.media });
   });
@@ -496,7 +513,7 @@ admin.delete('/rounds/:rid/tiles/:tid/media', (req, res) => {
   if (!r) return;
   const t = getTile(r, req, res);
   if (!t) return;
-  if (t.media) removeUpload(t.media.url);
+  removeMedia(t.media);
   t.media = null;
   changed();
   res.json({ ok: true });
