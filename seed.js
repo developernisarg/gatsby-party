@@ -115,7 +115,12 @@ module.exports = {
           text: '',
           media: { type: 'image', url: '/uploads/round2-exhibitc.jpeg', from: 'images/round2-exhibitc.jpeg' },
         },
-        blank('Exhibit D'),
+        {
+          label: 'Exhibit D',
+          title: 'A Voicemail',
+          text: '',
+          media: { type: 'video', url: '/uploads/round2-exhibitd.mp4', from: 'images/round2-exhibitd.mp4' },
+        },
         blank('Exhibit E'),
         blank('Exhibit F'),
       ],

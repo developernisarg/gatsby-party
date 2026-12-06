@@ -58,5 +58,5 @@ in `data/uploads/`. Party data from the first version of the app is backed up au
 `data/state-v1-backup-*.json` the first time this version starts.
 
 The exhibits start blank for you to fill in from the host's desk, except the pictures from the `images/` folder
-(every Round I exhibit, Round II Exhibit C, the Round III Exhibit C film), which are copied into `data/uploads/` when the state is first created. The `images/` folder
+(every Round I exhibit, Round II Exhibits C and D, the Round III Exhibit C film), which are copied into `data/uploads/` when the state is first created. The `images/` folder
 is not committed, since the repo is public. The starter questions are the two main questions in Round I and the side bet (Boy or Girl?) in Round III.
