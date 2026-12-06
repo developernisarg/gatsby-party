@@ -1,4 +1,5 @@
-"""Render fake WhatsApp screenshots (host texting husband) for Exhibit D."""
+"""Render fake WhatsApp screenshots (a family member texting one of the expecting parents) for Exhibit D.
+Usage: python tools/make_whatsapp_exhibit.py images"""
 import html, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,43 +12,40 @@ SHOTS = [
         'clock': '11:41', 'status': 'online',
         'msgs': [
             ('d', 'Today', ''),
-            ('o', 'Quick question. Totally casual.', '11:32 PM'),
-            ('o', 'Do you know?', '11:32 PM'),
-            ('i', 'Know what', '11:34 PM'),
-            ('o', "Don't “know what” me. The envelope.", '11:34 PM'),
-            ('i', 'The doctor gave it to YOU. Sealed.', '11:35 PM'),
+            ('o', 'Hiii! Just checking in. How are you feeling? \U0001F60A', '11:30 PM'),
+            ('i', 'Good! Tired. Thanks for asking ❤️', '11:31 PM'),
+            ('o', 'Lovely. Unrelated question.', '11:31 PM'),
+            ('o', 'Boy or girl?', '11:31 PM'),
+            ('i', "We don't know yet! The envelope is sealed.", '11:34 PM'),
             ('o', "Sealed is a strong word. It's an envelope, not a bank vault.", '11:35 PM'),
-            ('o', 'Your mother just called. She says “family doesn’t keep secrets from family.”', '11:38 PM'),
-            ('i', 'My mother kept her age from family for 30 years', '11:39 PM'),
+            ('o', 'Just hold it up to a lamp.', '11:35 PM'),
+            ('i', 'We are not holding it up to a lamp', '11:39 PM'),
             ('o', '\U0001F610', '11:40 PM'),
         ],
     },
     {
         'clock': '11:52', 'status': 'online',
         'msgs': [
-            ('o', 'So you DO know.', '11:44 PM'),
-            ('i', "I didn't say that.", '11:45 PM'),
-            ('o', 'You used a full stop. You never use full stops unless you’re hiding something.', '11:45 PM'),
-            ('i', "I DON'T KNOW!!", '11:46 PM'),
-            ('o', 'Two exclamation marks. Classic overcompensation.', '11:46 PM'),
-            ('o', 'Your aunt has bought a pink sweater AND a blue sweater “to be safe.” This is what your silence is doing to this family.', '11:48 PM'),
+            ('o', "In this family we don't keep secrets from each other.", '11:43 PM'),
+            ('i', "You kept Uncle's surprise 60th from him for six months", '11:44 PM'),
+            ('o', 'That was a NICE secret.', '11:44 PM'),
+            ('o', 'Grandma is asking. She says she’ll “be happy either way” in the voice that means she won’t be.', '11:46 PM'),
+            ('i', "She'll find out at the party like everyone else", '11:47 PM'),
+            ('o', 'Your aunt has already bought a pink sweater AND a blue sweater “to be safe.” This is what your silence is doing to this family.', '11:48 PM'),
             ('i', "Then she's covered either way", '11:49 PM'),
-            ('o', "I'm not asking for me. I'm asking for the group chat.", '11:50 PM'),
+            ('o', "I'm not asking for me. I'm asking for the family group chat.", '11:50 PM'),
             ('o', 'There are 47 people in that group chat and they are all disappointed in you.', '11:50 PM'),
         ],
     },
     {
-        'clock': '12:07', 'status': 'typing…',
+        'clock': '12:04', 'status': 'online',
         'msgs': [
             ('i', "There are 50 people coming to the party. They can all find out together. That's the point of the party.", '11:56 PM'),
-            ('o', 'Fine. Blink twice if it’s a boy.', '11:57 PM'),
-            ('i', "We're texting", '11:57 PM'),
-            ('o', 'Then type twice.', '11:57 PM'),
+            ('o', 'Fine. Just reply \U0001F499 or \U0001F497. Nobody has to know.', '11:57 PM'),
+            ('i', 'Everybody has to know. At the party.', '11:58 PM'),
             ('o', 'Hello?', '12:01 AM'),
-            ('o', 'I can SEE you typing.', '12:03 AM'),
-            ('i', 'Goodnight ❤️', '12:05 AM'),
-            ('x', 'This message was deleted', '12:05 AM'),
-            ('o', 'This marriage is now under investigation.', '12:06 AM'),
+            ('o', "I can see you're online.", '12:02 AM'),
+            ('o', 'Fine. I’m telling Grandma you said blue.', '12:03 AM'),
         ],
     },
 ]
@@ -110,7 +108,7 @@ def page(shot):
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div class="status"><span>{shot['clock']}</span><span class="r">{SIG}<span class="bat"><i></i></span></span></div>
 <div class="head"><span class="back">&#8249;</span><div class="av"></div>
-<div class="who"><div class="nm">Hubby &#128141; Forever</div><div class="{st_cls}">{shot['status']}</div></div>
+<div class="who"><div class="nm">Parent-to-be &#128118;</div><div class="{st_cls}">{shot['status']}</div></div>
 <div class="ic">{VIDEO}{PHONE}</div></div>
 <div class="chat">{''.join(bubble(*m) for m in shot['msgs'])}</div>
 <div class="bar"><span class="plus">+</span><div class="field"></div>{CAM}{MIC}</div>
