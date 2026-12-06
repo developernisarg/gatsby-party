@@ -55,7 +55,7 @@ SHOTS = [
 # Exhibit F: the friend's texts as they appear on the mom-to-be's phone (friend = incoming).
 SHOTS_F = [
     {
-        'clock': '2:17', 'status': 'online',
+        'clock': '2:19', 'status': 'online',
         'msgs': [
             ('d', 'Yesterday', ''),
             ('i', 'Oi, how are ya feeling? How’s the bump?', '2:02 PM'),
@@ -68,6 +68,7 @@ SHOTS_F = [
             ('i', 'I don’t.', '2:16 PM'),
             ('i', 'I care a normal amount.', '2:16 PM'),
             ('i', 'For no reason.', '2:17 PM'),
+            ('i', 'Also, are your Saturday mornings free? Not now. In like a year or two.', '2:18 PM'),
         ],
     },
     {
@@ -76,12 +77,14 @@ SHOTS_F = [
             ('d', 'Today', ''),
             ('i', 'Ok. I’ll be honest with you.', '1:12 AM'),
             ('i', 'Actually no I won’t.', '1:12 AM'),
-            ('i', 'Let’s just say certain people are expecting certain results, and I have made certain promises.', '1:13 AM'),
+            ('i', 'Let’s just say a certain small person is expecting certain results, and I have made certain promises.', '1:13 AM'),
             ('y', 'This message was deleted', '1:14 AM'),
             ('i', 'That was a spreadsheet. Ignore the spreadsheet.', '1:14 AM'),
-            ('o', 'WHAT spreadsheet?? WHAT people??', '7:01 AM'),
+            ('o', 'WHAT spreadsheet?? WHAT small person??', '7:01 AM'),
             ('i', 'Nothing illegal.', '7:02 AM'),
             ('i', 'Probably.', '7:02 AM'),
+            ('i', 'Unrelated, the park on Elm has a new sandpit. Asking for a friend.', '7:02 AM'),
+            ('i', 'A short friend.', '7:03 AM'),
             ('i', 'If anyone from the Fitzgerald Police Department asks, we never had this conversation.', '7:03 AM'),
             ('i', 'Delete this chat 🙂', '7:04 AM'),
         ],
