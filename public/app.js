@@ -376,6 +376,11 @@ function showExhibit() {
     (t.media ? `<div class="media">${mediaHtml(t.media, t.title)}</div>` : '') +
     (t.text ? `<div class="paper">${esc(t.text)}</div>` : '');
   $('viewer-body').scrollTop = 0;
+  // Tall images (a stack of screenshots) show at full width and scroll, instead of shrinking to fit.
+  $('viewer-body').querySelectorAll('.media img').forEach((img) => {
+    const mark = () => img.classList.toggle('tall', img.naturalHeight > img.naturalWidth * 2.5);
+    if (img.complete) mark(); else img.addEventListener('load', mark);
+  });
   $('viewer-count').textContent = `${viewer.idx + 1} / ${r.tiles.length}`;
   if (!seenTiles.has(t.id)) {
     seenTiles.add(t.id);
