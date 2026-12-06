@@ -38,7 +38,15 @@ module.exports = {
           text: '',
           media: { type: 'image', url: '/uploads/round1-receipt.jpeg', from: 'images/round1-receipt.jpeg' },
         },
-        blank('Exhibit B'),
+        {
+          label: 'Exhibit B',
+          title: 'Reaction Collage',
+          text: '',
+          media: {
+            type: 'gallery',
+            items: [1, 2].map((n) => ({ type: 'image', url: `/uploads/round1-exhibitb-${n}.jpg`, from: `images/round1-exhibitb-${n}.jpg` })),
+          },
+        },
         {
           label: 'Exhibit C',
           title: 'A Drawing',
