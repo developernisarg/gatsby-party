@@ -124,7 +124,19 @@ module.exports = {
     {
       title: 'The Paper Trail',
       tagline: 'Envelopes leave trails. This one left several.',
-      tiles: ['A', 'B', 'C', 'D', 'E', 'F'].map((x) => blank(`Exhibit ${x}`)),
+      tiles: [
+        blank('Exhibit A'),
+        blank('Exhibit B'),
+        {
+          label: 'Exhibit C',
+          title: 'A Film',
+          text: '',
+          media: { type: 'video', url: '/uploads/round3-exhibitc.mp4', from: 'images/round3-exhibitc.mp4' },
+        },
+        blank('Exhibit D'),
+        blank('Exhibit E'),
+        blank('Exhibit F'),
+      ],
       questions: [
         {
           prompt:
