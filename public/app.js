@@ -43,7 +43,7 @@ async function refresh() {
   S = next;
   clockOffset = S.serverNow - Date.now();
   if (token && !S.me) {
-    token = null; // the Inspector removed this guest, or the party was reset
+    token = null; // the host removed this guest, or the party was reset
     store.set('gp-token', null);
   }
   render();
@@ -91,20 +91,24 @@ views.home = {
       <div class="caseno" id="h-caseno"></div>
       <div class="rule">✦</div>
     </header>
+    ${S.me ? `<div class="card welcome">
+           <div class="kicker">Detective on the case</div>
+           <h2>Hello, Detective <span class="deco">${esc(S.me.name)}</span>!</h2>
+           <p>You are a detective on this case. Study the exhibits in each round, then answer the two big questions on the <a href="#/statement">Answers</a> tab: <b>whodunnit?</b> and <b>what was the motive?</b> The fastest detective with both right wins the bounty.</p>
+         </div>` : ''}
     <article class="paper"><div class="stamp">OPEN</div><div id="h-intro"></div></article>
     ${S.me
-      ? `<p class="center muted small">On the record as <span class="deco">${esc(S.me.name)}</span></p>
-         <h2 class="center">The Evidence</h2>
+      ? `<h2 class="center">The Clues</h2>
          <div class="rounds" id="h-rounds"></div>
          <div class="cta stack" id="h-links"></div>
          <div class="card"><h3>From the Wire</h3><ul class="feed" id="h-feed"></ul></div>`
       : `<form class="card" id="join-form">
-           <h2>For the Record</h2>
-           <p class="muted">Every witness gives a name. Aliases are permitted, provided they are amusing.</p>
+           <h2>Join the Case, Detective</h2>
+           <p class="muted">Every guest is a detective tonight. Give your name (aliases are allowed, provided they are amusing) and you're on the case.</p>
            <label for="join-name">Your name</label>
            <div class="row">
              <input id="join-name" class="grow" maxlength="30" autocomplete="nickname" placeholder="e.g. Daisy Fay" required>
-             <button type="submit">Sign the Register</button>
+             <button type="submit">Join the Case</button>
            </div>
            <div class="feedback bad" id="join-error"></div>
          </form>`}`,
@@ -123,7 +127,7 @@ views.home = {
     const anyOpen = S.rounds.some((r) => r.released);
     const after = S.leaderboardAfterRound;
     $('h-links').innerHTML =
-      (anyOpen ? '<a class="btn wide" href="#/statement">File Your Statement</a>' : '') +
+      (anyOpen ? '<a class="btn wide" href="#/statement">Submit Your Answers</a>' : '') +
       (S.leaderboardVisible
         ? '<a class="btn wide ghost" href="#/standings">The Standings · Live</a>'
         : after > 0 ? `<p class="center muted small">Standings go to print once Round ${roman(after)} opens.</p>` : '');
@@ -141,10 +145,10 @@ function roundCard(r) {
       <h3>${esc(r.title)}</h3>
       ${r.tagline ? `<div class="tag">${esc(r.tagline)}</div>` : ''}
       ${r.released
-        ? `<div class="status ${r.locked ? 'closed' : 'open'}">${r.locked ? 'Closed · statements final' : `Open · ${r.tiles.length} exhibits`}</div>`
+        ? `<div class="status ${r.locked ? 'closed' : 'open'}">${r.locked ? 'Closed' : `Open · ${r.tiles.length} exhibits`}</div>`
         : `<div class="status muted">${r.releaseAt
             ? `Unsealed at ${timeOf(r.releaseAt)} · in <span data-until="${r.releaseAt}"></span>`
-            : 'Sealed by order of the Inspector'}</div>`}
+            : 'Sealed until the host opens it'}</div>`}
     </div>`;
   return r.released
     ? `<a class="round-card" href="#/round/${r.number}">${head}<span class="arrow">›</span></a>`
@@ -162,7 +166,7 @@ views.round = {
     if (!r || !r.released) {
       el.innerHTML = `
         <div class="page-head"><div class="numeral">Round ${roman(route.arg || 0)}</div><h1>Sealed</h1></div>
-        <div class="card empty">This evidence is still in the Inspector's drawer. ${r && r.releaseAt ? `It unseals at ${timeOf(r.releaseAt)}.` : ''}</div>`;
+        <div class="card empty">The host hasn't opened this round yet. ${r && r.releaseAt ? `It unseals at ${timeOf(r.releaseAt)}.` : ''}</div>`;
       return;
     }
     el.innerHTML = `
@@ -173,10 +177,8 @@ views.round = {
       </div>
       <div class="tiles">${r.tiles.map((t, i) => tileHtml(t, i)).join('')}</div>
       <div class="cta stack">
-        <a class="btn wide" href="#/statement/${r.number}">Enter Your Answers</a>
-        <p class="center muted small">${r.locked
-          ? 'The Inspector has closed this round. Statements for it are final.'
-          : 'One statement covers every round. Amend it as often as you like until the Inspector closes the round.'}</p>
+        <a class="btn wide" href="#/statement">Submit Your Answers</a>
+        <p class="center muted small">Tap an exhibit to see it up close. Your answers live on the Answers tab; change them as often as you like until the host closes the case.</p>
       </div>`;
   },
 };
@@ -196,91 +198,113 @@ function tileHtml(t, i) {
     </button>`;
 }
 
+// Answer forms: the main questions (whodunnit, motive) first, then each open round's other questions.
+function statementGroups() {
+  const open = S.rounds.filter((r) => r.released);
+  const groups = [];
+  const mains = open.flatMap((r) => r.questions.filter((q) => q.main).map((q) => ({ r, q })));
+  // Main questions may sit in different rounds; each round's share is filed to that round.
+  const byRound = new Map();
+  for (const { r, q } of mains) {
+    if (!byRound.has(r.id)) byRound.set(r.id, []);
+    byRound.get(r.id).push(q);
+  }
+  for (const [rid, qs] of byRound) groups.push({ key: `main-${rid}`, rid, main: true, questions: qs, locked: S.caseClosed });
+  for (const r of open) {
+    const qs = r.questions.filter((q) => !q.main);
+    if (qs.length) groups.push({ key: `r-${r.id}`, rid: r.id, round: r, questions: qs, locked: r.locked });
+  }
+  return groups;
+}
+
+function groupOf(form) {
+  return statementGroups().find((g) => g.key === form.dataset.key);
+}
+
 views.statement = {
   signature: '',
 
   mount: () => `
     <div class="page-head">
-      <div class="numeral">To the Department</div>
-      <h1>Your Statement</h1>
-      <p>The Department will not tell you whether you are right. That is what the morning papers are for.</p>
+      <div class="numeral">Detective's Notebook</div>
+      <h1>Your Answers</h1>
+      <p>Answer the two big questions, then tap <b>Submit</b>. Change your mind as often as you like until the host closes the case. Every answer is time-stamped: the fastest detective with both right wins. Nobody will tell you whether you're right until the big reveal.</p>
     </div>
     <div id="st-rounds"></div>`,
 
   update(route, fresh) {
-    const open = S.rounds.filter((r) => r.released);
-    const sig = JSON.stringify(open.map((r) => [r.id, r.locked, r.questions]));
+    const groups = statementGroups();
+    const sig = JSON.stringify(groups.map((g) => [g.key, g.locked, g.questions]));
     const host = $('st-rounds');
 
     if (fresh || sig !== this.signature) {
-      // Rebuild, keeping anything typed but not yet filed.
+      // Rebuild, keeping anything typed but not yet submitted.
       const kept = {};
       host.querySelectorAll('form[data-dirty="1"]').forEach((f) => {
-        kept[f.dataset.rid] = Object.fromEntries(new FormData(f));
+        kept[f.dataset.key] = Object.fromEntries(new FormData(f));
       });
       this.signature = sig;
-      host.innerHTML = open.length
-        ? open.map(statementForm).join('')
-        : '<div class="card empty">No evidence has been released yet. The Department appreciates your enthusiasm.</div>';
-      for (const [rid, values] of Object.entries(kept)) {
-        const f = host.querySelector(`form[data-rid="${rid}"]`);
+      host.innerHTML = groups.length
+        ? groups.map(statementForm).join('')
+        : '<div class="card empty">No questions yet. They appear here once the host opens Round I.</div>';
+      for (const [key, values] of Object.entries(kept)) {
+        const f = host.querySelector(`form[data-key="${key}"]`);
         if (!f) continue;
         for (const [k, v] of Object.entries(values)) if (f.elements[k]) f.elements[k].value = v;
         f.dataset.dirty = '1';
       }
-      if (fresh && route.arg) document.getElementById(`st-${route.arg}`)?.scrollIntoView({ block: 'start' });
     }
 
-    host.querySelectorAll('form[data-rid]').forEach((f) => {
-      const r = open.find((x) => x.id === f.dataset.rid);
-      if (!r) return;
+    host.querySelectorAll('form[data-key]').forEach((f) => {
+      const g = groups.find((x) => x.key === f.dataset.key);
+      if (!g) return;
       if (f.dataset.dirty !== '1') {
-        for (const q of r.questions) if (f.elements[q.id]) f.elements[q.id].value = S.myAnswers[q.id]?.value || '';
+        for (const q of g.questions) if (f.elements[q.id]) f.elements[q.id].value = S.myAnswers[q.id]?.value || '';
       }
-      updateFiledLabel(f, r);
+      updateFiledLabel(f, g);
     });
   },
 };
 
-function statementForm(r) {
+function statementForm(g) {
   const field = (q) =>
     q.type === 'choice'
-      ? `<select name="${q.id}" ${r.locked ? 'disabled' : ''}>
+      ? `<select name="${q.id}" ${g.locked ? 'disabled' : ''}>
            <option value="">Choose one…</option>
            ${q.options.map((o) => `<option>${esc(o)}</option>`).join('')}
          </select>`
-      : `<input name="${q.id}" maxlength="200" autocomplete="off" placeholder="Your answer" ${r.locked ? 'disabled' : ''}>`;
+      : `<input name="${q.id}" maxlength="200" autocomplete="off" placeholder="Your answer" ${g.locked ? 'disabled' : ''}>`;
+  const title = g.main ? 'The Two Big Questions' : `Round ${roman(g.round.number)} · Bonus`;
   return `
-    <form class="card" id="st-${r.number}" data-rid="${r.id}">
+    <form class="card ${g.main ? 'main-qs' : ''}" data-key="${g.key}" data-rid="${g.rid}">
       <div class="spread">
-        <h2 style="margin:0">Round ${roman(r.number)} · ${esc(r.title)}</h2>
-        <span class="pill ${r.locked ? 'off' : 'on'}">${r.locked ? 'Closed' : 'Open'}</span>
+        <h2 style="margin:0">${esc(title)}</h2>
+        <span class="pill ${g.locked ? 'off' : 'on'}">${g.locked ? 'Closed' : 'Open'}</span>
       </div>
-      ${r.questions.length
-        ? r.questions.map((q) => `
-            <div class="q">
-              <div class="spread prompt"><span>${esc(q.prompt)}</span><span class="pts">${q.points} pts</span></div>
-              ${field(q)}
-            </div>`).join('')
-        : '<p class="muted">No questions for this round. Enjoy the evidence.</p>'}
-      ${r.questions.length && !r.locked
-        ? `<div class="spread" style="margin-top:12px"><span class="filed"></span><button type="submit">File Statement</button></div>`
+      ${g.questions.map((q) => `
+        <div class="q">
+          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points && !g.main ? `<span class="pts">${q.points} pts</span>` : ''}</div>
+          ${field(q)}
+          ${S.myAnswers[q.id] ? `<div class="small muted stamp-time">Submitted ${stampOf(S.myAnswers[q.id].at)}</div>` : ''}
+        </div>`).join('')}
+      ${!g.locked
+        ? `<div class="spread" style="margin-top:12px"><span class="filed"></span><button type="submit">Submit</button></div>`
         : `<div class="filed" style="margin-top:10px"></div>`}
     </form>`;
 }
 
-function updateFiledLabel(form, r) {
+function updateFiledLabel(form, g) {
   const el = form.querySelector('.filed');
-  if (!el) return;
+  if (!el || !g) return;
   if (form.dataset.dirty === '1') {
-    el.textContent = 'Unfiled changes';
+    el.textContent = 'Not submitted yet';
     el.classList.add('dirty');
     return;
   }
   el.classList.remove('dirty');
-  const times = r.questions.map((q) => S.myAnswers[q.id]?.at).filter(Boolean);
-  if (r.locked) el.textContent = times.length ? `Closed · final statement filed ${timeOf(Math.max(...times))}` : 'Closed · nothing was filed';
-  else el.textContent = times.length ? `Filed ${timeOf(Math.max(...times))} · ${times.length} of ${r.questions.length} answered` : 'Nothing filed yet';
+  const times = g.questions.map((q) => S.myAnswers[q.id]?.at).filter(Boolean);
+  if (g.locked) el.textContent = times.length ? `Closed · final answers submitted ${timeOf(Math.max(...times))}` : 'Closed · nothing was submitted';
+  else el.textContent = times.length ? `${times.length} of ${g.questions.length} answered` : 'Nothing submitted yet';
 }
 
 views.standings = {
@@ -304,14 +328,14 @@ views.standings = {
         <div class="spread" style="margin-bottom:6px"><h2 style="margin:0">The Detectives</h2><span class="live">Live</span></div>
         <div class="scroll-x">
           <table>
-            <thead><tr><th></th><th>Witness</th><th class="num">Answers</th><th class="num">Points</th></tr></thead>
+            <thead><tr><th></th><th>Detective</th><th class="num">Case solved</th><th class="num">Points</th></tr></thead>
             <tbody>${S.leaderboard.length
               ? S.leaderboard.map((p, i) => `
                   <tr class="${p.id === S.me.id ? 'me' : ''}">
                     <td class="rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td>
-                    <td>${esc(p.name)}</td><td class="num">${p.filed}</td><td class="num">${p.score}</td>
+                    <td>${esc(p.name)}</td><td class="num nowrap">${p.solvedAt ? stampOf(p.solvedAt) : '—'}</td><td class="num">${p.score}</td>
                   </tr>`).join('')
-              : '<tr><td colspan="4" class="empty">No witnesses yet.</td></tr>'}</tbody>
+              : '<tr><td colspan="4" class="empty">No detectives yet.</td></tr>'}</tbody>
           </table>
         </div>
       </div>`;
@@ -424,11 +448,10 @@ $('view').addEventListener('click', (e) => {
 });
 
 $('view').addEventListener('input', (e) => {
-  const form = e.target.closest('form[data-rid]');
+  const form = e.target.closest('form[data-key]');
   if (!form) return;
   form.dataset.dirty = '1';
-  const r = S.rounds.find((x) => x.id === form.dataset.rid);
-  if (r) updateFiledLabel(form, r);
+  updateFiledLabel(form, groupOf(form));
 });
 $('view').addEventListener('change', (e) => {
   if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -451,7 +474,7 @@ $('view').addEventListener('submit', async (e) => {
     return;
   }
 
-  if (form.dataset.rid) {
+  if (form.dataset.key) {
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
@@ -459,8 +482,8 @@ $('view').addEventListener('submit', async (e) => {
       const res = await api(`/api/answers/${form.dataset.rid}`, { method: 'PUT', body: { answers }, headers: auth() });
       S.myAnswers = res.answers;
       form.dataset.dirty = '';
-      updateFiledLabel(form, S.rounds.find((x) => x.id === form.dataset.rid));
-      toast('Statement filed. The Department thanks you for your candour.');
+      updateFiledLabel(form, groupOf(form));
+      toast('Answers submitted and time-stamped. Good work, Detective.');
       await refresh();
     } catch (err) {
       toast(err.message);

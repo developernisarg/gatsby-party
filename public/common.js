@@ -13,6 +13,11 @@ function timeOf(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
+// With seconds: answer timestamps decide who solved the case first.
+function stampOf(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+}
+
 function countdown(ms) {
   if (ms <= 0) return 'any moment';
   const s = Math.floor(ms / 1000);

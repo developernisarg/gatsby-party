@@ -47,7 +47,7 @@ SHOTS = [
             ('o', 'Then type twice.', '11:57 PM'),
             ('o', 'Hello?', '12:01 AM'),
             ('o', 'I can SEE you typing.', '12:02 AM'),
-            ('o', 'Typing. Stopping. Typing again. I’m forwarding this to the police.', '12:03 AM'),
+            ('o', 'Typing. Stopping. Typing again. I’m forwarding this to the group chat.', '12:03 AM'),
         ],
     },
 ]
@@ -85,7 +85,7 @@ SHOTS_F = [
             ('i', 'Probably.', '7:02 AM'),
             ('i', 'Unrelated, the park on Elm has a new sandpit. Asking for a friend.', '7:02 AM'),
             ('i', 'A short friend.', '7:03 AM'),
-            ('i', 'If anyone from the Fitzgerald Police Department asks, we never had this conversation.', '7:03 AM'),
+            ('i', 'If anyone asks, we never had this conversation.', '7:03 AM'),
             ('i', 'Delete this chat 🙂', '7:04 AM'),
         ],
     },
@@ -150,7 +150,7 @@ def page(shot):
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div class="status"><span>{shot['clock']}</span><span class="r">{SIG}<span class="bat"><i></i></span></span></div>
 <div class="head"><span class="back">&#8249;</span><div class="av"></div>
-<div class="who"><div class="nm">Name Withheld By Police</div><div class="{st_cls}">{shot['status']}</div></div>
+<div class="who"><div class="nm">Name Withheld For Privacy</div><div class="{st_cls}">{shot['status']}</div></div>
 <div class="ic">{VIDEO}{PHONE}</div></div>
 <div class="chat">{''.join(bubble(*m) for m in shot['msgs'])}</div>
 <div class="bar"><span class="plus">+</span><div class="field"></div>{CAM}{MIC}</div>

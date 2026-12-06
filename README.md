@@ -1,8 +1,9 @@
 # The Case of the Missing Envelope: A Gatsby Scandal
 
-A 1920s mystery party app. Guests join from their phones, work through three rounds of evidence
-that the host (the "Inspector") releases during the evening, file answers on one shared statement
-page, and watch a live leaderboard. Everything updates on every screen without refreshing.
+A 1920s mystery party app. Every guest is a detective: they join from their phones, study three rounds
+of clues (exhibits) that the host releases during the evening, answer the two big questions (whodunnit?
+and what was the motive?) on the Answers page, and watch a live leaderboard. The fastest detective with
+both answers right wins the bounty. Everything updates on every screen without refreshing.
 
 ## Run it
 
@@ -12,32 +13,36 @@ npm start
 ```
 
 The console prints the address guests open (phones must be on the same Wi-Fi) and the
-**Inspector's PIN** for `/admin.html`. Choose your own PIN with `ADMIN_PIN`
+**host's PIN** for `/admin.html`. Choose your own PIN with `ADMIN_PIN`
 (PowerShell: `$env:ADMIN_PIN='1922'; npm start`); change the port with `PORT`.
 If Windows Firewall asks, allow Node on private networks.
 
 ## Guests (`/`)
 
-- **Case**: the case file (story) and the three rounds. Sealed rounds show a lock, or a countdown
-  if the Inspector set a timer.
+- **Case**: a "Hello, Detective" welcome, the case summary and rules, and the three rounds. Sealed rounds show a lock, or a countdown
+  if the host set a timer.
 - **Round page**: six exhibit tiles. Tap one and it opens to show its text, image or video; arrows
-  move between exhibits, and examined tiles get a stamp. "Enter Your Answers" leads to the statement.
-- **Statement**: one page holding the questions of every open round. Answers can be amended as often
-  as guests like until the Inspector closes that round. Guests are never told whether they are right.
-- **Standings**: live leaderboard, shown once Round II opens (configurable).
+  move between exhibits, and examined tiles get a stamp. "Submit Your Answers" leads to the Answers page.
+- **Answers**: the two big questions first, then any other questions of the open rounds. Answers can be
+  changed as often as guests like; each is time-stamped when it changes. The main questions stay open until
+  the host closes the last round (closing the case); other questions close with their round. Guests are
+  never told whether they are right.
+- **Standings**: live leaderboard, shown once Round II opens (configurable). Detectives who have every main
+  question right come first, fastest first (the latest of their main-answer timestamps); then points.
 - **Photos**: a shared photo wall.
 
-## The Inspector (`/admin.html`)
+## The host (`/admin.html`)
 
 - **Release** each round by hand, or **set a timer** so it opens by itself.
-- **Close answers** on a round to make statements for it final; **re-seal** a round to hide it again.
+- **Close answers** on a round to make its answers final (closing the last round closes the case); **re-seal** a round to hide it again.
 - **Edit every exhibit**: label, title, text, and upload an image or video (MP4 is safest; iPhone
   `.MOV` files may not play on Android phones).
 - **Questions** per round: written answers (case, spacing and punctuation ignored; one typo forgiven
   on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
-  question later. The Wager works that way: set its answer when the envelope is opened and
-  the standings update live.
-- **Statements table**: every guest's answers, green or red. Tap a cell to accept or reject an answer
+  question later. The two main questions (whodunnit, motive) work that way: tick "Main question",
+  settle their answers at the reveal, and the standings rank the fastest correct detectives. The side
+  bet (Boy or Girl?) in Round III is settled when the envelope is opened.
+- **Answers table**: every detective's answers (hover for the time submitted), green or red. Tap a cell to accept or reject an answer
   yourself (for creative spellings).
 - **Standings settings**: when guests see them, and whether points count from every open round
   (fully live) or only closed rounds. With fully live scoring a guest could change an answer and watch
@@ -47,11 +52,11 @@ If Windows Firewall asks, allow Node on private networks.
 ## Content
 
 The starter case lives in `seed.js`. It is
-copied into `data/state.json` on first start; after that, edit everything from the Inspector's Desk.
+copied into `data/state.json` on first start; after that, edit everything from the host's desk.
 To start over, stop the server and delete `data/state.json`. Uploaded images, videos and photos are
 in `data/uploads/`. Party data from the first version of the app is backed up automatically as
 `data/state-v1-backup-*.json` the first time this version starts.
 
-The exhibits start blank for you to fill in from the Inspector's Desk, except the pictures from the `images/` folder
+The exhibits start blank for you to fill in from the host's desk, except the pictures from the `images/` folder
 (every Round I exhibit, Round II Exhibit C), which are copied into `data/uploads/` when the state is first created. The `images/` folder
-is not committed, since the repo is public. The only starter question is the Wager (Boy or Girl?) in Round III.
+is not committed, since the repo is public. The starter questions are the two main questions in Round I and the side bet (Boy or Girl?) in Round III.

@@ -1,4 +1,4 @@
-// The Inspector's Desk (admin).
+// The host's desk (admin).
 
 let pin = sessionStorage.getItem('gp-admin-pin') || '';
 let A = null; // latest admin state
@@ -55,7 +55,7 @@ function render() {
   tick();
 }
 
-// Fill a form from data unless the Inspector is part-way through editing it.
+// Fill a form from data unless the host is part-way through editing it.
 function fill(form, data) {
   if (form.dataset.dirty === '1') return;
   for (const el of form.elements) {
@@ -133,7 +133,7 @@ function updateRound(r) {
   }</span>`;
 
   box.querySelector('.r-controls').innerHTML = r.released
-    ? `<p>Open since ${timeOf(r.releasedAt)}. ${r.locked ? 'Answers are <strong>closed</strong>; guests cannot amend this round.' : 'Guests can file and amend answers.'}</p>
+    ? `<p>Open since ${timeOf(r.releasedAt)}. ${r.locked ? 'Answers are <strong>closed</strong>; guests cannot amend this round.' : 'Guests can file and amend answers.'}${r.number === A.rounds.length ? ' Closing answers on this last round also closes the main questions: the case is closed.' : ''}</p>
        <div class="row">
          <button class="small ${r.locked ? '' : 'ghost'}" data-act="lock" data-rid="${r.id}">${r.locked ? 'Reopen answers' : 'Close answers'}</button>
          <button class="small danger" data-act="unrelease" data-rid="${r.id}">Re-seal round</button>
@@ -163,7 +163,7 @@ function updateRound(r) {
         .map(
           (q, i) => `
           <div class="qa-item">
-            <div class="spread"><span>${i + 1}. ${esc(q.prompt)}</span><span class="pts">${q.points} pts</span></div>
+            <div class="spread"><span>${q.main ? '★ ' : ''}${i + 1}. ${esc(q.prompt)}</span><span class="pts">${q.main ? 'Main · ' : ''}${q.points} pts</span></div>
             ${q.type === 'choice' ? `<div class="small muted">Choices: ${q.options.map(esc).join(' · ')}</div>` : ''}
             <div class="answers-line">${q.answers.length ? `Accepted: ${q.answers.map(esc).join(' · ')}` : '⚠ Unsettled: no accepted answer yet, so nobody scores. Edit to settle it.'}</div>
             <div class="row" style="margin-top:6px">
@@ -176,7 +176,7 @@ function updateRound(r) {
     : '<div class="empty">No questions yet.</div>';
 }
 
-// ---------------------------------------------------------------- standings, statements, photos
+// ---------------------------------------------------------------- standings, answers, photos
 
 function renderStandings() {
   const s = A.settings;
@@ -193,21 +193,21 @@ function renderStandings() {
         .map(
           (p, i) => `
           <tr>
-            <td class="rank">${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.filed}</td><td class="num">${p.score}</td>
+            <td class="rank">${i + 1}</td><td>${esc(p.name)}</td><td class="num nowrap">${p.solvedAt ? stampOf(p.solvedAt) : '—'}</td><td class="num">${p.filed}</td><td class="num">${p.score}</td>
             <td style="text-align:right"><button class="small danger" data-act="player-del" data-pid="${p.id}" data-name="${esc(p.name)}">Remove</button></td>
           </tr>`
         )
         .join('')
-    : '<tr><td colspan="5" class="empty">No witnesses have signed the register yet.</td></tr>';
+    : '<tr><td colspan="6" class="empty">No detectives have joined yet.</td></tr>';
 }
 
 function renderGrid() {
   const cols = A.rounds.filter((r) => r.released).flatMap((r) => r.questions.map((q, i) => ({ r, q, i })));
   if (!cols.length || !A.players.length) {
-    $('grid').innerHTML = `<tr><td class="empty">${!cols.length ? 'Release a round to see statements here.' : 'No witnesses yet.'}</td></tr>`;
+    $('grid').innerHTML = `<tr><td class="empty">${!cols.length ? 'Release a round to see answers here.' : 'No detectives yet.'}</td></tr>`;
     return;
   }
-  const head = `<thead><tr><th>Witness</th>${cols
+  const head = `<thead><tr><th>Detective</th>${cols
     .map(({ r, q, i }) => `<th title="${esc(q.prompt)}&#10;Accepted: ${esc(q.answers.join(' / ') || 'not settled')}">${roman(r.number)}.${i + 1}</th>`)
     .join('')}</tr></thead>`;
   const body = A.players
@@ -217,7 +217,7 @@ function renderGrid() {
           const c = A.grid[p.id]?.[q.id] || { value: '', auto: false, override: null };
           const verdict = c.override ?? c.auto;
           const cls = !c.value && c.override === null ? 'none' : verdict ? 'ok' : 'bad';
-          return `<td class="cell ${cls} ${c.override !== null ? 'ovr' : ''}" data-pid="${p.id}" data-qid="${q.id}" title="${esc(c.value)}">${esc(c.value) || '—'}</td>`;
+          return `<td class="cell ${cls} ${c.override !== null ? 'ovr' : ''}" data-pid="${p.id}" data-qid="${q.id}" title="${esc(c.value)}${c.at ? ` · submitted ${stampOf(c.at)}` : ''}">${esc(c.value) || '—'}</td>`;
         })
         .join('');
       return `<tr><td>${esc(p.name)}</td>${cells}</tr>`;
@@ -302,7 +302,7 @@ document.addEventListener('click', (e) => {
       }
       return;
     case 'player-del':
-      if (confirm(`Remove ${b.dataset.name}? Their answers are deleted.`)) act(() => adminApi(`/players/${b.dataset.pid}`, { method: 'DELETE' }), 'Witness removed');
+      if (confirm(`Remove ${b.dataset.name}? Their answers are deleted.`)) act(() => adminApi(`/players/${b.dataset.pid}`, { method: 'DELETE' }), 'Detective removed');
       return;
     case 'photo-del':
       if (confirm('Remove this photo for everyone?')) act(() => adminApi(`/photos/${b.dataset.id}`, { method: 'DELETE' }), 'Photo removed');
@@ -406,6 +406,7 @@ function openQuestion(rid, q) {
   $('q-options').value = q ? q.options.join('\n') : '';
   $('q-answers').value = q ? q.answers.join('\n') : '';
   $('q-points').value = q?.points ?? 10;
+  $('q-main').checked = !!q?.main;
   $('q-error').textContent = '';
   syncQuestionType();
   $('q-modal').classList.add('open');
@@ -416,7 +417,7 @@ function syncQuestionType() {
   $('q-options-wrap').classList.toggle('hidden', !choice);
   $('q-hint').textContent = choice
     ? 'Accepted answers must match a choice exactly.'
-    : 'Case, spaces and punctuation are ignored, and answers of five or more letters forgive one typo. You can also rule on any answer yourself in the Statements table.';
+    : 'Case, spaces and punctuation are ignored, and answers of five or more letters forgive one typo. You can also rule on any answer yourself in the Answers table.';
 }
 $('q-type').addEventListener('change', syncQuestionType);
 $('q-cancel').addEventListener('click', () => $('q-modal').classList.remove('open'));
@@ -428,6 +429,7 @@ async function saveQuestion() {
     options: $('q-options').value,
     answers: $('q-answers').value,
     points: $('q-points').value,
+    main: $('q-main').checked,
   };
   try {
     const { rid, qid } = editing;

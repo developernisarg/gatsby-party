@@ -1,5 +1,5 @@
 ﻿// The Case of the Missing Envelope: A Gatsby Scandal. A 1920s mystery party app.
-// Rounds of evidence released by the Inspector (admin), one shared statement (answers) page,
+// Rounds of evidence released by the host (admin), one shared statement (answers) page,
 // a live leaderboard and a guest photo wall. Run with `npm start`.
 
 const express = require('express');
@@ -61,7 +61,7 @@ function seedState() {
     schema: SCHEMA,
     caseInfo: { ...seed.caseInfo },
     // leaderboardAfterRound: 0 = always visible, -1 = hidden, n = once round n is open.
-    // scoreClosedOnly: count only rounds the Inspector has closed (stops guests testing answers against the board).
+    // scoreClosedOnly: count only rounds the host has closed (stops guests testing answers against the board).
     settings: { leaderboardAfterRound: 2, scoreClosedOnly: false },
     rounds: seed.rounds.map((r, i) => ({
       id: newId(),
@@ -77,7 +77,7 @@ function seedState() {
     })),
     players: [],
     answers: {}, // playerId -> questionId -> { value, at }
-    overrides: {}, // playerId -> questionId -> true | false  (Inspector's ruling beats the auto-check)
+    overrides: {}, // playerId -> questionId -> true | false  (host's ruling beats the auto-check)
     photos: [],
     announcements: [],
     version: 1,
@@ -93,6 +93,9 @@ function makeQuestion(q) {
     options,
     answers: (q.answers || []).map((a) => clean(a, 200)).filter(Boolean),
     points: Math.max(0, Math.min(1000, parseInt(q.points, 10) || 0)),
+    // A main question (whodunnit, motive) stays open until the last round closes; answering every
+    // main question correctly marks a detective as having solved the case, ranked by time.
+    main: !!q.main,
   };
 }
 
@@ -204,6 +207,29 @@ function verdict(playerId, q) {
   return a ? autoCorrect(q, a.value) : false;
 }
 
+// The case closes when the last round is closed; until then the main questions stay open.
+function caseClosed() {
+  const last = state.rounds[state.rounds.length - 1];
+  return !!last?.locked;
+}
+
+function questionLocked(r, q) {
+  return q.main ? caseClosed() : r.locked;
+}
+
+// When a detective's answers to every main question became correct: the latest of their timestamps.
+function solvedAt(playerId) {
+  const mains = state.rounds.filter((r) => r.released).flatMap((r) => r.questions).filter((q) => q.main);
+  if (!mains.length) return null;
+  let at = 0;
+  for (const q of mains) {
+    const a = state.answers[playerId]?.[q.id];
+    if (!a || !verdict(playerId, q)) return null;
+    at = Math.max(at, a.at);
+  }
+  return at;
+}
+
 function scoredRounds() {
   return state.rounds.filter((r) => r.released && (!state.settings.scoreClosedOnly || r.locked));
 }
@@ -224,9 +250,10 @@ function leaderboard() {
         }
       }
       for (const q of qs) if (verdict(p.id, q)) score += q.points;
-      return { id: p.id, name: p.name, score, filed, lastAt };
+      return { id: p.id, name: p.name, score, filed, lastAt, solvedAt: solvedAt(p.id) };
     })
-    .sort((a, b) => b.score - a.score || (a.lastAt || Infinity) - (b.lastAt || Infinity) || a.name.localeCompare(b.name));
+    // Fastest correct solution first, then points.
+    .sort((a, b) => (a.solvedAt || Infinity) - (b.solvedAt || Infinity) || b.score - a.score || (a.lastAt || Infinity) - (b.lastAt || Infinity) || a.name.localeCompare(b.name));
 }
 
 function leaderboardVisible() {
@@ -250,6 +277,7 @@ function publicState(player) {
     caseInfo: state.caseInfo,
     me: player ? { id: player.id, name: player.name } : null,
     leaderboardAfterRound: state.settings.leaderboardAfterRound,
+    caseClosed: caseClosed(),
     rounds: state.rounds.map((r) => ({
       id: r.id,
       number: r.number,
@@ -279,6 +307,7 @@ function adminState() {
         const o = state.overrides[p.id]?.[q.id];
         grid[p.id][q.id] = {
           value: a ? a.value : '',
+          at: a ? a.at : null,
           auto: a ? autoCorrect(q, a.value) : false,
           override: o === true || o === false ? o : null,
         };
@@ -290,6 +319,7 @@ function adminState() {
     serverNow: now(),
     caseInfo: state.caseInfo,
     settings: state.settings,
+    caseClosed: caseClosed(),
     rounds: state.rounds,
     players: state.players.map(({ token, ...p }) => p),
     grid,
@@ -360,9 +390,9 @@ app.get('/api/state', (req, res) => res.json(publicState(findPlayer(req.get('x-t
 
 app.post('/api/join', (req, res) => {
   const name = clean(req.body.name, 30);
-  if (!name) return res.status(400).json({ error: 'The Department needs a name for the record.' });
+  if (!name) return res.status(400).json({ error: 'Every detective needs a name.' });
   if (state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
-    return res.status(409).json({ error: 'That name is already on the register. The Department frowns on aliases; try a variation.' });
+    return res.status(409).json({ error: 'Another detective already goes by that name. Try a variation.' });
   }
   const player = { id: newId(), token: crypto.randomBytes(16).toString('hex'), name, joinedAt: now() };
   state.players.push(player);
@@ -372,16 +402,16 @@ app.post('/api/join', (req, res) => {
 
 app.put('/api/answers/:roundId', (req, res) => {
   const player = findPlayer(req.get('x-token'));
-  if (!player) return res.status(401).json({ error: 'Please sign the register first.' });
+  if (!player) return res.status(401).json({ error: 'Please join the case first.' });
   const r = state.rounds.find((x) => x.id === req.params.roundId);
   if (!r || !r.released) return res.status(404).json({ error: 'That round is still sealed.' });
-  if (r.locked) return res.status(423).json({ error: 'The Inspector has closed this round. Statements are final.' });
+  if (r.questions.every((q) => questionLocked(r, q))) return res.status(423).json({ error: 'The host has closed this round. Answers are final.' });
 
   const input = req.body.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
   const mine = (state.answers[player.id] ||= {});
   let any = false;
   for (const q of r.questions) {
-    if (!(q.id in input)) continue;
+    if (!(q.id in input) || questionLocked(r, q)) continue;
     const v = clean(input[q.id], 200);
     if (q.type === 'choice' && v && !q.options.includes(v)) continue;
     if (v === (mine[q.id]?.value || '')) continue;
@@ -396,7 +426,7 @@ app.put('/api/answers/:roundId', (req, res) => {
 
 app.post('/api/photos', (req, res) => {
   const player = findPlayer(req.get('x-token'));
-  if (!player) return res.status(401).json({ error: 'Please sign the register first.' });
+  if (!player) return res.status(401).json({ error: 'Please join the case first.' });
   runUpload(photoUpload.single('photo'), req, res, () => {
     if (!req.file) return res.status(400).json({ error: 'Please choose a JPEG, PNG, GIF or WebP photo.' });
     const photo = { id: newId(), url: `/uploads/${req.file.filename}`, caption: clean(req.body.caption, 140), by: player.name, byId: player.id, at: now() };
@@ -406,13 +436,13 @@ app.post('/api/photos', (req, res) => {
   });
 });
 
-// ---------- admin (the Inspector) ----------
+// ---------- admin (the host) ----------
 
 const admin = express.Router();
 admin.use((req, res, next) => {
   const a = Buffer.from(String(req.get('x-admin-pin') || ''));
   const b = Buffer.from(config.adminPin);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: "That is not the Inspector's PIN." });
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: "That is not the host's PIN." });
   next();
 });
 
@@ -458,7 +488,11 @@ admin.put('/rounds/:rid', (req, res) => {
   if (b.locked !== undefined) {
     const was = r.locked;
     r.locked = !!b.locked;
-    if (r.locked && !was && r.released) announce('round', `Round ${roman(r.number)} is closed. Statements for it are final.`);
+    if (r.locked && !was && r.released) {
+      announce('round', r === state.rounds[state.rounds.length - 1]
+        ? `Round ${roman(r.number)} is closed, and so is the case. All answers are final.`
+        : `Round ${roman(r.number)} is closed. Its answers are final.`);
+    }
   }
   if (b.releaseAt !== undefined) {
     const t = b.releaseAt === null ? null : Number(b.releaseAt);
@@ -527,6 +561,7 @@ function questionFromBody(b, existingId) {
     options: b.type === 'choice' ? lines(b.options) : [],
     answers: lines(b.answers),
     points: b.points,
+    main: b.main,
   });
 }
 
@@ -607,6 +642,6 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log('\n  ** The Case of the Missing Envelope: A Gatsby Scandal is open **\n');
   console.log(`  On this computer:     http://localhost:${PORT}`);
   for (const a of addrs) console.log(`  Guests (same Wi-Fi):  http://${a}:${PORT}`);
-  console.log(`\n  Inspector's desk: /admin.html    PIN: ${config.adminPin}`);
+  console.log(`\n  Host's desk: /admin.html    PIN: ${config.adminPin}`);
   console.log('  (set ADMIN_PIN to choose your own; it is kept in data/config.json)\n');
 });

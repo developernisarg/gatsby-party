@@ -1,6 +1,6 @@
 // Starter content for "The Case of the Missing Envelope: A Gatsby Scandal".
 // Copied into data/state.json the first time the server starts; after that, edit everything
-// (text, images, videos, questions, answers) from the Inspector's Desk at /admin.html.
+// (text, images, videos, questions, answers) from the host's desk at /admin.html.
 //
 // The exhibits are left blank for the host to fill in. A tile media entry with `from` names a file in
 // this folder that is copied into data/uploads/ when the state is seeded (images/ is not committed).
@@ -9,21 +9,36 @@ const blank = (label) => ({ label, title: '', text: '' });
 
 module.exports = {
   caseInfo: {
-    department: 'Fitzgerald Police Department',
+    department: 'The Gatsby Detective Club',
     caseNo: 'Case No. 1922-37',
     title: 'The Case of the Missing Envelope: A Gatsby Scandal',
     intro: [
-      '# Summary of Incident',
-      'At approximately half past ten on the evening in question, a sealed envelope was removed from the mantelpiece of this residence while fifty guests looked on. Or rather, while fifty guests looked at the champagne.',
-      '',
-      'The envelope contains one word: Boy, or Girl. The Department is reliably informed that half the room has money on Boy, the other half has money on Girl, and both halves are lying about it.',
-      '',
-      'The household has requested discretion. The Department has requested a stiffer drink. Neither request has been granted.',
-      '',
-      '# Instructions to Witnesses',
-      'Evidence will be released in three rounds, as the investigation (and the bar) allows. Examine each exhibit. File your conclusions with the Department. You may amend your statement as often as your conscience permits; the Department has met your conscience and is not worried.',
-      '',
-      'All fifty of you are witnesses. Several of you are suspects. The sharpest detective in the room will be named in the morning papers. The other forty-nine will be named in the gossip column.',
+      "# Summary of the Incident",
+      "At the grandest party West Egg has seen all season, a sealed envelope vanished from the mantelpiece while fifty guests looked on. Or rather, while fifty guests looked at the champagne.",
+      "",
+      "The envelope contains one word: Boy, or Girl. Half the room has money on Boy, the other half has money on Girl, and both halves are pretending they don't care.",
+      "",
+      "# You Are a Detective",
+      "Every guest tonight is a detective on this case, including you. There is a bounty for cracking it, and the fastest detective takes it.",
+      "",
+      "# The Two Big Questions",
+      "Solve the case by answering two questions:",
+      "1. Whodunnit? Who took the envelope?",
+      "2. What was the motive? Why did they do it?",
+      "",
+      "# How It Works",
+      "There are three rounds. The host opens each one during the evening, and each round brings new clues, called exhibits.",
+      "",
+      "To see the clues: tap Case at the bottom of the screen, open a round, then tap any exhibit to see it up close. Use the arrows to move between exhibits.",
+      "",
+      "To answer: tap Answers at the bottom of the screen (or Submit Your Answers on any round), write your answers to the two big questions, and tap Submit.",
+      "",
+      "You can change your answers as often as you like until the host closes the case after Round III. Round III also brings a bonus side bet: Boy or Girl?",
+      "",
+      "# How to Win",
+      "Every answer is time-stamped the moment you submit it. When the truth comes out, the detective who submitted the right answers to both questions first wins the bounty. Changing an answer restarts its clock, so be quick, but be right.",
+      "",
+      "Nobody will tell you whether you're right until the big reveal. Trust your instincts, suspect everyone, and keep an eye on the canapés.",
     ].join('\n'),
   },
 
@@ -81,7 +96,12 @@ module.exports = {
           },
         },
       ],
-      questions: [],
+      // The two main questions open with Round I and stay open until the last round closes.
+      // Their answers are settled at the reveal (edit them on the host's desk).
+      questions: [
+        { prompt: 'Whodunnit? Who took the envelope?', answers: [], points: 50, main: true },
+        { prompt: 'What was the motive? Why did they do it?', answers: [], points: 50, main: true },
+      ],
     },
     {
       title: 'Persons of Interest',
@@ -108,7 +128,7 @@ module.exports = {
       questions: [
         {
           prompt:
-            'The Wager. The Department does not condone gambling, but notes that everyone is doing it. ' +
+            'The side bet. Nobody here condones gambling, but everyone is doing it. ' +
             'The envelope holds one word: Boy or Girl? (Settled when the envelope is opened.)',
           options: ['Boy', 'Girl'],
           answers: [],
