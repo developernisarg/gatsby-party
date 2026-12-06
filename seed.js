@@ -14,7 +14,7 @@ module.exports = {
     title: 'The Case of the Missing Envelope: A Gatsby Scandal',
     intro: [
       "# Summary of the Incident",
-      "At the grandest party of the season, a sealed envelope vanished from the mantelpiece while guests looked on. Or rather, while guests looked at the champagne.",
+      "At the grandest party of the season, a sealed envelope vanished from the mantelpiece while guests looked on. Or rather, while guests were busy with the food.",
       "",
       "The envelope contains one word: Boy, or Girl. Word is that half the room has money on Boy, the other half has money on Girl, and both halves are lying about it.",
       "",
