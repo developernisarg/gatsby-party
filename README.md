@@ -52,6 +52,6 @@ To start over, stop the server and delete `data/state.json`. Uploaded images, vi
 in `data/uploads/`. Party data from the first version of the app is backed up automatically as
 `data/state-v1-backup-*.json` the first time this version starts.
 
-The exhibits start blank for you to fill in from the Inspector's Desk, except Exhibit A, which is the photo
-`images/round1-receipt.jpeg` (copied into `data/uploads/` when the state is first created). The `images/` folder
+The exhibits start blank for you to fill in from the Inspector's Desk, except the pictures from the `images/` folder
+(Round I Exhibits A, C, D and E, Round II Exhibit C), which are copied into `data/uploads/` when the state is first created. The `images/` folder
 is not committed, since the repo is public. The only starter question is the Wager (Boy or Girl?) in Round III.
