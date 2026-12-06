@@ -9,12 +9,12 @@ const blank = (label) => ({ label, title: '', text: '' });
 
 module.exports = {
   caseInfo: {
-    department: 'The Gatsby Detective Club',
+    department: 'The San Diego Detective Club',
     caseNo: 'Case No. 1922-37',
     title: 'The Case of the Missing Envelope: A Gatsby Scandal',
     intro: [
       "# Summary of the Incident",
-      "At the grandest party West Egg has seen all season, a sealed envelope vanished from the mantelpiece while fifty guests looked on. Or rather, while fifty guests looked at the champagne.",
+      "At the grandest party of the season, a sealed envelope vanished from the mantelpiece while guests looked on. Or rather, while guests looked at the champagne.",
       "",
       "The envelope contains one word: Boy, or Girl. Half the room has money on Boy, the other half has money on Girl, and both halves are pretending they don't care.",
       "",
@@ -33,12 +33,12 @@ module.exports = {
       "",
       "To answer: tap Answers at the bottom of the screen (or Submit Your Answers on any round), write your answers to the two big questions, and tap Submit.",
       "",
-      "You can change your answers as often as you like until the host closes the case after Round III. Round III also brings a bonus side bet: Boy or Girl?",
+      "You can change your answers as often as you like until the host closes the case after Round III.",
       "",
       "# How to Win",
       "Every answer is time-stamped the moment you submit it. When the truth comes out, the detective who submitted the right answers to both questions first wins the bounty. Changing an answer restarts its clock, so be quick, but be right.",
       "",
-      "Nobody will tell you whether you're right until the big reveal. Trust your instincts, suspect everyone, and keep an eye on the canapés.",
+      "Nobody will tell you whether you're right until the big reveal. Trust your instincts, suspect everyone, and keep an eye on the dessert table.",
     ].join('\n'),
   },
 
