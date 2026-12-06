@@ -1,4 +1,4 @@
-﻿// The Case of the Missing Envelope: a 1920s mystery party app.
+﻿// The Case of the Missing Envelope: A Gatsby Scandal. A 1920s mystery party app.
 // Rounds of evidence released by the Inspector (admin), one shared statement (answers) page,
 // a live leaderboard and a guest photo wall. Run with `npm start`.
 
@@ -38,6 +38,18 @@ function loadConfig() {
   return cfg;
 }
 
+// A seed media entry with 'from' is a file in the app folder, copied into the uploads folder.
+function seedMedia(m) {
+  if (!m) return null;
+  if (m.from) {
+    const src = path.join(__dirname, m.from);
+    if (!fs.existsSync(src)) return null;
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    fs.copyFileSync(src, path.join(UPLOAD_DIR, path.basename(m.url)));
+  }
+  return { type: m.type, url: m.url };
+}
+
 function seedState() {
   delete require.cache[require.resolve('./seed')];
   const seed = require('./seed');
@@ -56,7 +68,7 @@ function seedState() {
       releasedAt: null,
       releaseAt: null,
       locked: false,
-      tiles: r.tiles.map((t) => ({ id: newId(), label: t.label, title: t.title, text: t.text || '', media: t.media || null })),
+      tiles: r.tiles.map((t) => ({ id: newId(), label: t.label, title: t.title, text: t.text || '', media: seedMedia(t.media) })),
       questions: r.questions.map((q) => makeQuestion(q)),
     })),
     players: [],
@@ -575,7 +587,7 @@ app.listen(PORT, '0.0.0.0', () => {
     .flat()
     .filter((i) => i && i.family === 'IPv4' && !i.internal)
     .map((i) => i.address);
-  console.log('\n  ** The Case of the Missing Envelope is open **\n');
+  console.log('\n  ** The Case of the Missing Envelope: A Gatsby Scandal is open **\n');
   console.log(`  On this computer:     http://localhost:${PORT}`);
   for (const a of addrs) console.log(`  Guests (same Wi-Fi):  http://${a}:${PORT}`);
   console.log(`\n  Inspector's desk: /admin.html    PIN: ${config.adminPin}`);

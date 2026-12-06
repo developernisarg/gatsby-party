@@ -1,4 +1,4 @@
-# The Case of the Missing Envelope
+# The Case of the Missing Envelope: A Gatsby Scandal
 
 A 1920s mystery party app. Guests join from their phones, work through three rounds of evidence
 that the host (the "Inspector") releases during the evening, file answers on one shared statement
@@ -35,7 +35,7 @@ If Windows Firewall asks, allow Node on private networks.
   `.MOV` files may not play on Android phones).
 - **Questions** per round: written answers (case, spacing and punctuation ignored; one typo forgiven
   on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
-  question later. The starter "Wager" works that way: set its answer when the envelope is opened and
+  question later. The Wager works that way: set its answer when the envelope is opened and
   the standings update live.
 - **Statements table**: every guest's answers, green or red. Tap a cell to accept or reject an answer
   yourself (for creative spellings).
@@ -46,11 +46,12 @@ If Windows Firewall asks, allow Node on private networks.
 
 ## Content
 
-The starter case lives in `seed.js` (it contains the solution, so keep it away from guests). It is
+The starter case lives in `seed.js`. It is
 copied into `data/state.json` on first start; after that, edit everything from the Inspector's Desk.
 To start over, stop the server and delete `data/state.json`. Uploaded images, videos and photos are
 in `data/uploads/`. Party data from the first version of the app is backed up automatically as
 `data/state-v1-backup-*.json` the first time this version starts.
 
-Tip: the starter mystery ends with the envelope hidden inside the piano. If you hide the real envelope
-somewhere at the party, change the Round III answers and exhibits to match.
+The exhibits start blank for you to fill in from the Inspector's Desk, except Exhibit A, which is the photo
+`images/round1-receipt.jpeg` (copied into `data/uploads/` when the state is first created). The `images/` folder
+is not committed, since the repo is public. The only starter question is the Wager (Boy or Girl?) in Round III.
