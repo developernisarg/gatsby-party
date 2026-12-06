@@ -63,7 +63,7 @@
         <p class="small muted" id="lb-note"></p>
         <div class="scroll-x">
           <table>
-            <thead><tr><th></th><th>Detective</th><th class="num">Case solved</th><th class="num">Answers</th><th class="num">Points</th><th></th></tr></thead>
+            <thead><tr><th></th><th>Detective</th><th class="num">Points</th><th class="num">Last correct</th><th class="num">Answers</th><th></th></tr></thead>
             <tbody id="board"></tbody>
           </table>
         </div>
@@ -117,18 +117,28 @@
       <label for="q-type">Answer style</label>
       <select id="q-type">
         <option value="text">Written answer</option>
-        <option value="choice">Multiple choice</option>
+        <option value="choice">Multiple choice (pick one)</option>
+        <option value="multi">Pick several (e.g. suspects)</option>
+        <option value="match">A motive for each pick (follows a "pick several" question)</option>
       </select>
       <div id="q-options-wrap">
         <label for="q-options">Choices (one per line)</label>
         <textarea id="q-options" rows="5"></textarea>
+      </div>
+      <div id="q-max-wrap">
+        <label for="q-max">Most picks allowed</label>
+        <input id="q-max" type="number" min="1" max="50" value="10">
+      </div>
+      <div id="q-source-wrap">
+        <label for="q-source">Follows which "pick several" question</label>
+        <select id="q-source"></select>
       </div>
       <label for="q-answers">Accepted answers (one per line; leave empty to settle later)</label>
       <textarea id="q-answers" rows="3"></textarea>
       <p class="small muted" id="q-hint"></p>
       <label for="q-points">Points</label>
       <input id="q-points" type="number" min="0" max="1000" value="10">
-      <label class="check"><input type="checkbox" id="q-main"> Main question (whodunnit / motive): stays open until the last round closes. A detective who has every main question right is ranked by the time they got there; fastest wins.</label>
+      <label class="check"><input type="checkbox" id="q-main"> Main question (who has the envelope / motive): shown first on the Answers page and stays open until the last round closes.</label>
       <div class="row" style="margin-top:14px">
         <button type="submit">Save</button>
         <button type="button" class="ghost" id="q-cancel">Cancel</button>

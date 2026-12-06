@@ -28,6 +28,11 @@ function countdown(ms) {
 }
 
 // Plain text -> paragraphs. A line starting with "# " becomes a small heading.
+// **bold** and *italic* inside case text.
+function inline(line) {
+  return esc(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+}
+
 function richText(text) {
   return String(text || '')
     .split(/\n\s*\n|\n(?=# )/)
@@ -36,8 +41,8 @@ function richText(text) {
     .map((block) => {
       const lines = block.split('\n');
       let html = '';
-      if (lines[0].startsWith('# ')) html += `<h3>${esc(lines.shift().slice(2))}</h3>`;
-      if (lines.length) html += `<p>${lines.map(esc).join('<br>')}</p>`;
+      if (lines[0].startsWith('# ')) html += `<h3>${inline(lines.shift().slice(2))}</h3>`;
+      if (lines.length) html += `<p>${lines.map(inline).join('<br>')}</p>`;
       return html;
     })
     .join('');

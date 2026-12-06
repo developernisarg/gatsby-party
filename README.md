@@ -27,8 +27,8 @@ If Windows Firewall asks, allow Node on private networks.
   changed as often as guests like; each is time-stamped when it changes. The main questions stay open until
   the host closes the last round (closing the case); other questions close with their round. Guests are
   never told whether they are right.
-- **Standings**: live leaderboard, shown once Round II opens (configurable). Detectives who have every main
-  question right come first, fastest first (the latest of their main-answer timestamps); then points.
+- **Standings**: live leaderboard, shown once Round II opens (configurable). Highest total score first; a tie
+  goes to the earliest correct final submission (the latest timestamp among the detective's correct answers).
 - **Photos**: "The Usual Suspects", a photo wall that only the host fills (upload and caption them on the host's desk).
 
 ## The host (`/admin.html`)
@@ -37,7 +37,10 @@ If Windows Firewall asks, allow Node on private networks.
 - **Close answers** on a round to make its answers final (closing the last round closes the case); **re-seal** a round to hide it again.
 - **Edit every exhibit**: label, title, text, and upload an image or video (MP4 is safest; iPhone
   `.MOV` files may not play on Android phones).
-- **Questions** per round: written answers (case, spacing and punctuation ignored; one typo forgiven
+- **Questions** per round, four styles: written answers, multiple choice, **pick several** (e.g. "Who's who?
+  Identify all the suspects", up to a set number of picks; points per right pick, each wrong pick cancels a
+  right one) and **a motive for each pick** (follows a pick-several question; accepted answers are lines like
+  `Uncle: money / inheritance`, points per right motive). Written answers (case, spacing and punctuation ignored; one typo forgiven
   on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
   question later. The two main questions (whodunnit, motive) work that way: tick "Main question",
   settle their answers at the reveal, and the standings rank the fastest correct detectives. The side
@@ -59,4 +62,4 @@ in `data/uploads/`. Party data from the first version of the app is backed up au
 
 The exhibits start blank for you to fill in from the host's desk, except the pictures from the `images/` folder
 (every Round I exhibit, Round II Exhibits C, D and E, the Round III Exhibit C film), which are copied into `data/uploads/` when the state is first created. The `images/` folder
-is not committed, since the repo is public. The starter questions are the two main questions in Round I and the side bet (Boy or Girl?) in Round III.
+is not committed, since the repo is public. The starter questions are the two main questions in Round I (who has the envelope, and their motive), the two bonus questions in Round II (who's who, and their game) and the side bet (Boy or Girl?) in Round III.

@@ -94,7 +94,7 @@ views.home = {
     ${S.me ? `<div class="card welcome">
            <div class="kicker">Detective on the case</div>
            <h2>Hello, Detective <span class="deco">${esc(S.me.name)}</span>!</h2>
-           <p>You are a detective on this case. Study the exhibits in each round, then answer the two big questions on the <a href="#/statement">Answers</a> tab: <b>whodunnit?</b> and <b>what was the motive?</b> The fastest detective with both right wins the bounty.</p>
+           <p>You are a detective on this case. Study the exhibits in each round, then answer the two big questions on the <a href="#/statement">Answers</a> tab: <b>who has the envelope?</b> and <b>what was their motive?</b> Bonus questions earn extra points. The highest score wins the Grand Prize.</p>
          </div>` : ''}
     <article class="paper"><div class="stamp">OPEN</div><div id="h-intro"></div></article>
     ${S.me
@@ -228,7 +228,7 @@ views.statement = {
     <div class="page-head">
       <div class="numeral">Detective's Notebook</div>
       <h1>Your Answers</h1>
-      <p>Answer the two big questions, then tap <b>Submit</b>. Change your mind as often as you like until the host closes the case. Every answer is time-stamped: the fastest detective with both right wins. Nobody will tell you whether you're right until the big reveal.</p>
+      <p>Answer the questions, then tap <b>Submit</b>. Change your mind as often as you like until the host closes the case. The highest total score wins; a tie goes to the earliest correct final submission. Nobody will tell you whether you're right until the big reveal.</p>
     </div>
     <div id="st-rounds"></div>`,
 
@@ -241,7 +241,7 @@ views.statement = {
       // Rebuild, keeping anything typed but not yet submitted.
       const kept = {};
       host.querySelectorAll('form[data-dirty="1"]').forEach((f) => {
-        kept[f.dataset.key] = Object.fromEntries(new FormData(f));
+        kept[f.dataset.key] = readForm(f, groups.find((x) => x.key === f.dataset.key));
       });
       this.signature = sig;
       host.innerHTML = groups.length
@@ -250,7 +250,7 @@ views.statement = {
       for (const [key, values] of Object.entries(kept)) {
         const f = host.querySelector(`form[data-key="${key}"]`);
         if (!f) continue;
-        for (const [k, v] of Object.entries(values)) if (f.elements[k]) f.elements[k].value = v;
+        fillForm(f, groups.find((x) => x.key === key), values);
         f.dataset.dirty = '1';
       }
     }
@@ -259,22 +259,92 @@ views.statement = {
       const g = groups.find((x) => x.key === f.dataset.key);
       if (!g) return;
       if (f.dataset.dirty !== '1') {
-        for (const q of g.questions) if (f.elements[q.id]) f.elements[q.id].value = S.myAnswers[q.id]?.value || '';
+        fillForm(f, g, Object.fromEntries(g.questions.map((q) => [q.id, S.myAnswers[q.id]?.value || ''])));
       }
       updateFiledLabel(f, g);
     });
   },
 };
 
+const jsonList = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch { return []; } };
+const jsonMap = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+
+// The form's answers as the server stores them: multi = JSON list, match = JSON {suspect: motive}.
+function readForm(form, g) {
+  const out = {};
+  if (!g) return out;
+  for (const q of g.questions) {
+    if (q.type === 'multi') {
+      const picks = [...form.querySelectorAll(`input[data-multi="${q.id}"]:checked`)].map((x) => x.value);
+      out[q.id] = picks.length ? JSON.stringify(picks) : '';
+    } else if (q.type === 'match') {
+      const m = {};
+      form.querySelectorAll(`input[data-match="${q.id}"]`).forEach((x) => { if (x.value.trim()) m[x.dataset.who] = x.value; });
+      out[q.id] = Object.keys(m).length ? JSON.stringify(m) : '';
+    } else if (form.elements[q.id]) {
+      out[q.id] = form.elements[q.id].value;
+    }
+  }
+  return out;
+}
+
+function fillForm(form, g, values) {
+  if (!g) return;
+  for (const q of g.questions) {
+    const v = values[q.id] || '';
+    if (q.type === 'multi') {
+      const picks = new Set(jsonList(v));
+      form.querySelectorAll(`input[data-multi="${q.id}"]`).forEach((x) => { x.checked = picks.has(x.value); });
+      updateMultiCount(form, q);
+    } else if (q.type !== 'match' && form.elements[q.id]) {
+      form.elements[q.id].value = v;
+    }
+  }
+  for (const q of g.questions) if (q.type === 'match') renderMatch(form, q, jsonMap(values[q.id] || ''));
+}
+
+function updateMultiCount(form, q) {
+  const n = form.querySelectorAll(`input[data-multi="${q.id}"]:checked`).length;
+  const el = form.querySelector(`[data-count="${q.id}"]`);
+  if (el) el.textContent = n ? `${n} picked` : 'none picked';
+}
+
+// One motive box per suspect picked in the source question (live, before submitting too).
+function renderMatch(form, q, values) {
+  const box = form.querySelector(`[data-matchbox="${q.id}"]`);
+  if (!box) return;
+  const typed = values || {};
+  if (!values) box.querySelectorAll('input[data-match]').forEach((x) => { typed[x.dataset.who] = x.value; });
+  const inForm = form.querySelectorAll(`input[data-multi="${q.source}"]`);
+  const picks = inForm.length
+    ? [...inForm].filter((x) => x.checked).map((x) => x.value)
+    : jsonList(S.myAnswers[q.source]?.value || '');
+  const locked = box.dataset.locked === '1';
+  box.innerHTML = picks.length
+    ? picks.map((who) => `
+        <label class="mrow"><span>${esc(who)}</span>
+          <input data-match="${q.id}" data-who="${esc(who)}" maxlength="200" autocomplete="off" placeholder="Their motive" value="${esc(typed[who] || '')}" ${locked ? 'disabled' : ''}>
+        </label>`).join('')
+    : '<p class="small muted">Pick your suspects in the question above first.</p>';
+}
+
 function statementForm(g) {
+  const dis = g.locked ? 'disabled' : '';
   const field = (q) =>
-    q.type === 'choice'
+    q.type === 'multi'
+      ? `<details class="multi">
+           <summary>Choose up to ${q.max} · <span data-count="${q.id}">none picked</span></summary>
+           <div class="opts">${q.options.map((o) => `<label><input type="checkbox" data-multi="${q.id}" data-max="${q.max}" value="${esc(o)}" ${dis}> ${esc(o)}</label>`).join('')}</div>
+         </details>`
+    : q.type === 'match'
+      ? `<div class="matchbox" data-matchbox="${q.id}" data-locked="${g.locked ? 1 : 0}"></div>`
+    : q.type === 'choice'
       ? `<select name="${q.id}" ${g.locked ? 'disabled' : ''}>
            <option value="">Choose one…</option>
            ${q.options.map((o) => `<option>${esc(o)}</option>`).join('')}
          </select>`
       : `<input name="${q.id}" maxlength="200" autocomplete="off" placeholder="Your answer" ${g.locked ? 'disabled' : ''}>`;
-  const title = g.main ? 'The Two Big Questions' : `Round ${roman(g.round.number)} · Bonus`;
+  const title = g.main ? 'The Two Big Questions' : `Round ${roman(g.round.number)} · Bonus Questions`;
   return `
     <form class="card ${g.main ? 'main-qs' : ''}" data-key="${g.key}" data-rid="${g.rid}">
       <div class="spread">
@@ -283,7 +353,7 @@ function statementForm(g) {
       </div>
       ${g.questions.map((q) => `
         <div class="q">
-          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points && !g.main ? `<span class="pts">${q.points} pts</span>` : ''}</div>
+          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points && !g.main ? `<span class="pts">${q.points} pts${q.type === 'multi' ? ' per suspect' : q.type === 'match' ? ' per motive' : ''}</span>` : ''}</div>
           ${field(q)}
           ${S.myAnswers[q.id] ? `<div class="small muted stamp-time">Submitted ${stampOf(S.myAnswers[q.id].at)}</div>` : ''}
         </div>`).join('')}
@@ -328,14 +398,14 @@ views.standings = {
         <div class="spread" style="margin-bottom:6px"><h2 style="margin:0">The Detectives</h2><span class="live">Live</span></div>
         <div class="scroll-x">
           <table>
-            <thead><tr><th></th><th>Detective</th><th class="num">Case solved</th><th class="num">Points</th></tr></thead>
+            <thead><tr><th></th><th>Detective</th><th class="num">Points</th></tr></thead>
             <tbody>${S.leaderboard.length
               ? S.leaderboard.map((p, i) => `
                   <tr class="${p.id === S.me.id ? 'me' : ''}">
                     <td class="rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td>
-                    <td>${esc(p.name)}</td><td class="num nowrap">${p.solvedAt ? stampOf(p.solvedAt) : '—'}</td><td class="num">${p.score}</td>
+                    <td>${esc(p.name)}</td><td class="num">${p.score}</td>
                   </tr>`).join('')
-              : '<tr><td colspan="4" class="empty">No detectives yet.</td></tr>'}</tbody>
+              : '<tr><td colspan="3" class="empty">No detectives yet.</td></tr>'}</tbody>
           </table>
         </div>
       </div>`;
@@ -440,8 +510,20 @@ $('view').addEventListener('click', (e) => {
 $('view').addEventListener('input', (e) => {
   const form = e.target.closest('form[data-key]');
   if (!form) return;
+  const g = groupOf(form);
+  if (e.target.dataset.multi) {
+    const qid = e.target.dataset.multi;
+    const max = Number(e.target.dataset.max);
+    if (e.target.checked && form.querySelectorAll(`input[data-multi="${qid}"]:checked`).length > max) {
+      e.target.checked = false;
+      toast(`Up to ${max} picks.`);
+    }
+    const q = g?.questions.find((x) => x.id === qid);
+    if (q) updateMultiCount(form, q);
+    for (const m of g?.questions || []) if (m.type === 'match' && m.source === qid) renderMatch(form, m);
+  }
   form.dataset.dirty = '1';
-  updateFiledLabel(form, groupOf(form));
+  updateFiledLabel(form, g);
 });
 $('view').addEventListener('change', (e) => {
   if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -468,7 +550,7 @@ $('view').addEventListener('submit', async (e) => {
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
-      const answers = Object.fromEntries(new FormData(form));
+      const answers = readForm(form, groupOf(form));
       const res = await api(`/api/answers/${form.dataset.rid}`, { method: 'PUT', body: { answers }, headers: auth() });
       S.myAnswers = res.answers;
       form.dataset.dirty = '';

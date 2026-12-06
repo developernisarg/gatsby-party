@@ -84,13 +84,18 @@ function seedState() {
   };
 }
 
+// Question types: text, choice (one of the options), multi (pick up to `max` of the options),
+// match (a motive for each option picked in the multi question `source`).
 function makeQuestion(q) {
   const options = (q.options || []).map((o) => clean(o, 120)).filter(Boolean);
+  const type = q.type === 'multi' && options.length ? 'multi' : q.type === 'match' && q.source ? 'match' : options.length ? 'choice' : 'text';
   return {
     id: q.id || newId(),
     prompt: clean(q.prompt, 1000),
-    type: options.length ? 'choice' : 'text',
-    options,
+    type,
+    options: type === 'match' ? [] : options,
+    max: type === 'multi' ? Math.max(1, Math.min(50, parseInt(q.max, 10) || 10)) : undefined,
+    source: type === 'match' ? clean(q.source, 40) : undefined,
     answers: (q.answers || []).map((a) => clean(a, 200)).filter(Boolean),
     points: Math.max(0, Math.min(1000, parseInt(q.points, 10) || 0)),
     // A main question (whodunnit, motive) stays open until the last round closes; answering every
@@ -200,11 +205,53 @@ function autoCorrect(q, value) {
   });
 }
 
-function verdict(playerId, q) {
+const parseList = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
+const parseMap = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+
+// Match questions: one accepted line per suspect, "Suspect: keyword / another keyword".
+function matchKey(q) {
+  return q.answers.map((line) => {
+    const i = line.indexOf(':');
+    return i < 0 ? null : { who: normalize(line.slice(0, i)), keys: line.slice(i + 1).split('/').map(normalize).filter(Boolean) };
+  }).filter((x) => x && x.who && x.keys.length);
+}
+
+// Most points a question can give: per correct suspect / motive for multi and match questions.
+function maxPoints(q) {
+  if (q.type === 'multi') return q.answers.length * q.points;
+  if (q.type === 'match') return matchKey(q).length * q.points;
+  return q.points;
+}
+
+// Points before any ruling by the host.
+function autoPoints(q, value) {
+  if (!value || !q.answers.length) return 0;
+  if (q.type === 'multi') {
+    const ok = new Set(q.answers.map(normalize));
+    let right = 0;
+    let wrong = 0;
+    for (const pick of parseList(value)) (ok.has(normalize(pick)) ? right++ : wrong++);
+    return Math.max(0, right - wrong) * q.points; // a wrong pick cancels a right one
+  }
+  if (q.type === 'match') {
+    const given = {};
+    for (const [k, v] of Object.entries(parseMap(value))) given[normalize(k)] = normalize(v);
+    return matchKey(q).filter((m) => given[m.who] && m.keys.some((k) => given[m.who].includes(k))).length * q.points;
+  }
+  return autoCorrect(q, value) ? q.points : 0;
+}
+
+// The host's ruling (accept = full points, reject = none) beats the automatic check.
+function questionPoints(playerId, q) {
   const o = state.overrides[playerId]?.[q.id];
-  if (o === true || o === false) return o;
+  if (o === true) return maxPoints(q);
+  if (o === false) return 0;
   const a = state.answers[playerId]?.[q.id];
-  return a ? autoCorrect(q, a.value) : false;
+  return a ? autoPoints(q, a.value) : 0;
+}
+
+function verdict(playerId, q) {
+  return questionPoints(playerId, q) > 0;
 }
 
 // The case closes when the last round is closed; until then the main questions stay open.
@@ -249,11 +296,19 @@ function leaderboard() {
           lastAt = Math.max(lastAt, mine[q.id].at);
         }
       }
-      for (const q of qs) if (verdict(p.id, q)) score += q.points;
-      return { id: p.id, name: p.name, score, filed, lastAt, solvedAt: solvedAt(p.id) };
+      // Tie-break: when the detective's final correct answers were in (the latest of them).
+      let correctAt = 0;
+      for (const q of qs) {
+        const pts = questionPoints(p.id, q);
+        if (pts > 0) {
+          score += pts;
+          correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
+        }
+      }
+      return { id: p.id, name: p.name, score, filed, lastAt, correctAt: correctAt || null, solvedAt: solvedAt(p.id) };
     })
-    // Fastest correct solution first, then points.
-    .sort((a, b) => (a.solvedAt || Infinity) - (b.solvedAt || Infinity) || b.score - a.score || (a.lastAt || Infinity) - (b.lastAt || Infinity) || a.name.localeCompare(b.name));
+    // Highest total score wins; a tie goes to the earliest correct final submission.
+    .sort((a, b) => b.score - a.score || (a.correctAt || Infinity) - (b.correctAt || Infinity) || a.name.localeCompare(b.name));
 }
 
 function leaderboardVisible() {
@@ -308,7 +363,9 @@ function adminState() {
         grid[p.id][q.id] = {
           value: a ? a.value : '',
           at: a ? a.at : null,
-          auto: a ? autoCorrect(q, a.value) : false,
+          auto: a ? autoPoints(q, a.value) > 0 : false,
+          earned: questionPoints(p.id, q),
+          max: maxPoints(q),
           override: o === true || o === false ? o : null,
         };
       }
@@ -412,8 +469,23 @@ app.put('/api/answers/:roundId', (req, res) => {
   let any = false;
   for (const q of r.questions) {
     if (!(q.id in input) || questionLocked(r, q)) continue;
-    const v = clean(input[q.id], 200);
+    let v = clean(input[q.id], 200);
     if (q.type === 'choice' && v && !q.options.includes(v)) continue;
+    if (q.type === 'multi') {
+      const picks = new Set(parseList(input[q.id]));
+      const list = q.options.filter((o) => picks.has(o)).slice(0, q.max);
+      v = list.length ? JSON.stringify(list) : '';
+    }
+    if (q.type === 'match') {
+      const src = state.rounds.flatMap((x) => x.questions).find((x) => x.id === q.source);
+      const given = parseMap(input[q.id]);
+      const out = {};
+      for (const o of src ? src.options : []) {
+        const m = clean(given[o], 200);
+        if (m) out[o] = m;
+      }
+      v = Object.keys(out).length ? JSON.stringify(out) : '';
+    }
     if (v === (mine[q.id]?.value || '')) continue;
     if (v) mine[q.id] = { value: v, at: now() };
     else delete mine[q.id];
@@ -546,10 +618,13 @@ function questionFromBody(b, existingId) {
   return makeQuestion({
     id: existingId,
     prompt: b.prompt,
-    options: b.type === 'choice' ? lines(b.options) : [],
+    options: b.type === 'choice' || b.type === 'multi' ? lines(b.options) : [],
     answers: lines(b.answers),
     points: b.points,
     main: b.main,
+    type: b.type,
+    max: b.max,
+    source: b.source,
   });
 }
 
@@ -558,7 +633,8 @@ admin.post('/rounds/:rid/questions', (req, res) => {
   if (!r) return;
   const q = questionFromBody(req.body);
   if (!q.prompt) return res.status(400).json({ error: 'A question needs wording.' });
-  if (req.body.type === 'choice' && q.options.length < 2) return res.status(400).json({ error: 'A multiple-choice question needs at least two options.' });
+  if ((req.body.type === 'choice' || req.body.type === 'multi') && q.options.length < 2) return res.status(400).json({ error: 'This question needs at least two choices.' });
+  if (req.body.type === 'match' && !q.source) return res.status(400).json({ error: 'Choose the "pick suspects" question this one follows.' });
   r.questions.push(q);
   changed();
   res.json({ ok: true });
@@ -571,7 +647,8 @@ admin.put('/rounds/:rid/questions/:qid', (req, res) => {
   if (i < 0) return res.status(404).json({ error: 'No such question.' });
   const q = questionFromBody(req.body, r.questions[i].id);
   if (!q.prompt) return res.status(400).json({ error: 'A question needs wording.' });
-  if (req.body.type === 'choice' && q.options.length < 2) return res.status(400).json({ error: 'A multiple-choice question needs at least two options.' });
+  if ((req.body.type === 'choice' || req.body.type === 'multi') && q.options.length < 2) return res.status(400).json({ error: 'This question needs at least two choices.' });
+  if (req.body.type === 'match' && !q.source) return res.status(400).json({ error: 'Choose the "pick suspects" question this one follows.' });
   r.questions[i] = q;
   changed();
   res.json({ ok: true });

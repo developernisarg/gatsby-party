@@ -10,41 +10,48 @@ const blank = (label) => ({ label, title: '', text: '' });
 module.exports = {
   caseInfo: {
     department: 'The San Diego Detective Club',
-    caseNo: 'Case No. 1922-37',
+    caseNo: 'An Evening of Secrets, Suspects & Intrigue',
     title: 'The Case of the Missing Envelope: A Gatsby Scandal',
     intro: [
-      "# Summary of the Incident",
-      "At the grandest party of the season, a sealed envelope vanished from the mantelpiece while guests looked on. Or rather, while guests were busy with the food.",
+      "# The Incident",
+      "A mysterious envelope containing a secret about the baby has vanished.",
       "",
-      "The envelope contains one word: Boy, or Girl. Word is that half the room has money on Boy, the other half has money on Girl, and both halves are lying about it.",
+      "There are people in this room who know more than they're letting on. A few have secrets worth keeping, motives worth questioning, and perhaps enough ambition to steal a secret just to be the first to know.",
       "",
-      "# You Are a Detective",
-      "Every guest tonight is a detective on this case, including you. There is a bounty for cracking it, and the fastest detective takes it.",
+      "# Your Mission",
+      "Tonight, you are all detectives. You have **one hour** to uncover the mystery, expose the suspects, and discover what really happened.",
       "",
-      "# The Two Big Questions",
-      "Solve the case by answering two questions:",
-      "1. Whodunnit? Who took the envelope?",
-      "2. What was the motive? Why did they do it?",
+      "Only one detective will walk away with **the Grand Prize**.",
       "",
-      "# How It Works",
-      "There are three rounds. The host opens each one during the evening, and each round brings new clues, called exhibits.",
+      "**Tonight, gossip is your friend. The clues are your currency. And trust is a luxury you cannot afford.**",
       "",
-      "To see the clues: tap Case at the bottom of the screen, open a round, then tap any exhibit to see it up close. Use the arrows to move between exhibits.",
+      "# The Investigation",
+      "Three rounds. A growing trail of evidence. New revelations at every turn.",
       "",
-      "To answer: tap Answers at the bottom of the screen (or Submit Your Answers on any round), write your answers to the two big questions, and tap Submit.",
+      "Tap **Case** at the bottom of the screen to explore the rounds and examine each exhibit. Use the arrows to move between clues.",
       "",
-      "You can change your answers as often as you like until the host closes the case after Round III.",
+      "# Answer the Questions",
+      "As the investigation unfolds, answer the questions on the **Answers** tab and update your theories whenever you uncover something new.",
       "",
-      "# How to Win",
-      "Every answer is time-stamped the moment you submit it. When the truth comes out, the detective who submitted the right answers to both questions first wins the bounty. If you answer correctly at 8:15 and later change it to something else, the 8:15 time is lost; changing it back to the right answer counts from the new time. So the winner is whoever had both answers right earliest and didn't change them afterwards.",
+      "Your mission is to solve two things:",
+      "1. **WHO HAS THE ENVELOPE?**",
+      "2. **WHAT WAS THEIR MOTIVE?**",
       "",
-      "Nobody will tell you whether you're right until the big reveal. Trust your instincts, suspect everyone, and keep an eye on the dessert table.",
+      "You can update your answers anytime until the case closes after Round III.",
+      "",
+      "Keep an eye out for **bonus questions** along the way. Every point counts, and a clever detective can still climb the leaderboard!",
+      "",
+      "The detective with the highest total score claims the Grand Prize. In case of a tie, the earliest correct final submission wins.",
+      "",
+      "**One hour. One mystery. One winner.**",
+      "",
+      "Let the investigation begin!",
     ].join('\n'),
   },
 
   rounds: [
     {
-      title: 'The Scene of the Crime',
+      title: 'Behind the Glamour',
       tagline: 'Before anyone else touches the mantelpiece.',
       tiles: [
         {
@@ -99,12 +106,12 @@ module.exports = {
       // The two main questions open with Round I and stay open until the last round closes.
       // Their answers are settled at the reveal (edit them on the host's desk).
       questions: [
-        { prompt: 'Whodunnit? Who took the envelope?', answers: [], points: 50, main: true },
-        { prompt: 'What was the motive? Why did they do it?', answers: [], points: 50, main: true },
+        { prompt: 'WHO HAS THE ENVELOPE?', answers: [], points: 50, main: true },
+        { prompt: 'WHAT WAS THEIR MOTIVE?', answers: [], points: 50, main: true },
       ],
     },
     {
-      title: 'Persons of Interest',
+      title: 'Secrets & Scandals',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
       tiles: [
         blank('Exhibit A'),
@@ -130,10 +137,30 @@ module.exports = {
         },
         blank('Exhibit F'),
       ],
-      questions: [],
+      // Bonus questions: pick the suspects (up to 10), then a motive for each one picked.
+      // The suspect list is a starting point; edit the choices and settle the answers on the host's desk.
+      questions: [
+        {
+          id: 'whos-who',
+          prompt: "Bonus Question 1 · WHO'S WHO? Identify all the suspects.",
+          type: 'multi',
+          options: ['Friend 1', 'Friend 2', 'Host', 'Nephew', 'Husband', 'Uncle'],
+          max: 10,
+          answers: [],
+          points: 5,
+        },
+        {
+          id: 'their-game',
+          prompt: "Bonus Question 2 · WHAT'S THEIR GAME? Match each suspect to their potential motive.",
+          type: 'match',
+          source: 'whos-who',
+          answers: [],
+          points: 5,
+        },
+      ],
     },
     {
-      title: 'The Paper Trail',
+      title: 'The Truth Unmasked',
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
         blank('Exhibit A'),

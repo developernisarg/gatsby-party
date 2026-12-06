@@ -164,7 +164,8 @@ function updateRound(r) {
           (q, i) => `
           <div class="qa-item">
             <div class="spread"><span>${q.main ? '★ ' : ''}${i + 1}. ${esc(q.prompt)}</span><span class="pts">${q.main ? 'Main · ' : ''}${q.points} pts</span></div>
-            ${q.type === 'choice' ? `<div class="small muted">Choices: ${q.options.map(esc).join(' · ')}</div>` : ''}
+            ${q.type === 'choice' || q.type === 'multi' ? `<div class="small muted">${q.type === 'multi' ? `Pick up to ${q.max} of` : 'Choices'}: ${q.options.map(esc).join(' · ')}</div>` : ''}
+            ${q.type === 'match' ? `<div class="small muted">A motive for each pick in: ${esc((A.rounds.flatMap((x) => x.questions).find((x) => x.id === q.source) || {}).prompt || '(missing question)')}</div>` : ''}
             <div class="answers-line">${q.answers.length ? `Accepted: ${q.answers.map(esc).join(' · ')}` : '⚠ Unsettled: no accepted answer yet, so nobody scores. Edit to settle it.'}</div>
             <div class="row" style="margin-top:6px">
               <button class="small ghost" data-act="q-edit" data-rid="${r.id}" data-qid="${q.id}">Edit</button>
@@ -184,7 +185,7 @@ function renderStandings() {
   if (document.activeElement !== $('lb-closed')) $('lb-closed').value = s.scoreClosedOnly ? '1' : '0';
   $('lb-note').textContent =
     (A.leaderboardVisible ? 'Guests can see the standings now.' : 'Guests cannot see the standings yet.') +
-    (s.scoreClosedOnly
+    ' Highest score wins; a tie goes to the earliest "last correct" time.' + (s.scoreClosedOnly
       ? ' Points only count once you close a round.'
       : ' Points update as soon as an answer is filed, so a guest could try answers and watch their score; close a round, or switch to "closed rounds only", to stop that.');
 
@@ -193,12 +194,22 @@ function renderStandings() {
         .map(
           (p, i) => `
           <tr>
-            <td class="rank">${i + 1}</td><td>${esc(p.name)}</td><td class="num nowrap">${p.solvedAt ? stampOf(p.solvedAt) : '—'}</td><td class="num">${p.filed}</td><td class="num">${p.score}</td>
+            <td class="rank">${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.score}</td><td class="num nowrap">${p.correctAt ? stampOf(p.correctAt) : '—'}</td><td class="num">${p.filed}</td>
             <td style="text-align:right"><button class="small danger" data-act="player-del" data-pid="${p.id}" data-name="${esc(p.name)}">Remove</button></td>
           </tr>`
         )
         .join('')
     : '<tr><td colspan="6" class="empty">No detectives have joined yet.</td></tr>';
+}
+
+// Multi answers are stored as a JSON list, match answers as JSON {suspect: motive}.
+function showValue(q, v) {
+  if (!v) return '';
+  try {
+    if (q.type === 'multi') return JSON.parse(v).join(', ');
+    if (q.type === 'match') return Object.entries(JSON.parse(v)).map(([k, m]) => `${k}: ${m}`).join('; ');
+  } catch {}
+  return v;
 }
 
 function renderGrid() {
@@ -217,7 +228,9 @@ function renderGrid() {
           const c = A.grid[p.id]?.[q.id] || { value: '', auto: false, override: null };
           const verdict = c.override ?? c.auto;
           const cls = !c.value && c.override === null ? 'none' : verdict ? 'ok' : 'bad';
-          return `<td class="cell ${cls} ${c.override !== null ? 'ovr' : ''}" data-pid="${p.id}" data-qid="${q.id}" title="${esc(c.value)}${c.at ? ` · submitted ${stampOf(c.at)}` : ''}">${esc(c.value) || '—'}</td>`;
+          const shown = showValue(q, c.value);
+          const pts = q.type === 'multi' || q.type === 'match' ? ` · ${c.earned ?? 0}/${c.max ?? 0} pts` : '';
+          return `<td class="cell ${cls} ${c.override !== null ? 'ovr' : ''}" data-pid="${p.id}" data-qid="${q.id}" title="${esc(shown)}${pts}${c.at ? ` · submitted ${stampOf(c.at)}` : ''}">${esc(shown) || '—'}${pts && c.value ? `<br><span class="small">${c.earned ?? 0}/${c.max ?? 0}</span>` : ''}</td>`;
         })
         .join('');
       return `<tr><td>${esc(p.name)}</td>${cells}</tr>`;
@@ -441,17 +454,27 @@ function openQuestion(rid, q) {
   $('q-answers').value = q ? q.answers.join('\n') : '';
   $('q-points').value = q?.points ?? 10;
   $('q-main').checked = !!q?.main;
+  $('q-max').value = q?.max ?? 10;
+  const multis = A.rounds.flatMap((r) => r.questions.filter((x) => x.type === 'multi').map((x) => ({ r, x })));
+  $('q-source').innerHTML = multis.length
+    ? multis.map(({ r, x }) => `<option value="${x.id}">Round ${roman(r.number)}: ${esc(x.prompt.slice(0, 60))}</option>`).join('')
+    : '<option value="">(add a "pick several" question first)</option>';
+  if (q?.source) $('q-source').value = q.source;
   $('q-error').textContent = '';
   syncQuestionType();
   $('q-modal').classList.add('open');
 }
 
 function syncQuestionType() {
-  const choice = $('q-type').value === 'choice';
-  $('q-options-wrap').classList.toggle('hidden', !choice);
-  $('q-hint').textContent = choice
-    ? 'Accepted answers must match a choice exactly.'
-    : 'Case, spaces and punctuation are ignored, and answers of five or more letters forgive one typo. You can also rule on any answer yourself in the Answers table.';
+  const t = $('q-type').value;
+  $('q-options-wrap').classList.toggle('hidden', t !== 'choice' && t !== 'multi');
+  $('q-max-wrap').classList.toggle('hidden', t !== 'multi');
+  $('q-source-wrap').classList.toggle('hidden', t !== 'match');
+  $('q-hint').textContent = {
+    choice: 'Accepted answers must match a choice exactly.',
+    multi: 'Accepted answers: the right picks, one per line, matching the choices. Points are per right pick, and each wrong pick cancels a right one.',
+    match: 'Accepted answers: one line per suspect, "Suspect: keyword / another keyword". A motive counts if it contains any keyword. Points are per right motive. You can also accept or reject a whole answer in the Answers table.',
+  }[t] || 'Case, spaces and punctuation are ignored, and answers of five or more letters forgive one typo. You can also rule on any answer yourself in the Answers table.';
 }
 $('q-type').addEventListener('change', syncQuestionType);
 $('q-cancel').addEventListener('click', () => $('q-modal').classList.remove('open'));
@@ -464,6 +487,8 @@ async function saveQuestion() {
     answers: $('q-answers').value,
     points: $('q-points').value,
     main: $('q-main').checked,
+    max: $('q-max').value,
+    source: $('q-source').value,
   };
   try {
     const { rid, qid } = editing;
