@@ -76,7 +76,15 @@
       </div>
 
       <div class="card">
-        <h2>Photographs</h2>
+        <h2>The Usual Suspects (Photos tab)</h2>
+        <p class="small muted">Only you add photos here; guests see them on the Photos tab. Choose several at once if you like; the caption applies to each, and you can edit captions below.</p>
+        <form id="photo-form" class="row" style="margin:8px 0 14px;align-items:flex-end">
+          <input id="photo-file" type="file" accept="image/*" multiple required>
+          <input id="photo-caption" class="grow" maxlength="140" placeholder="Caption (optional)">
+          <button type="submit" id="photo-btn">Upload</button>
+        </form>
+        <div class="progress hidden" id="photo-progress"><i></i></div>
+        <div id="photo-msg" class="feedback small"></div>
         <div id="photos" class="gallery"></div>
       </div>
 

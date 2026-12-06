@@ -29,7 +29,7 @@ If Windows Firewall asks, allow Node on private networks.
   never told whether they are right.
 - **Standings**: live leaderboard, shown once Round II opens (configurable). Detectives who have every main
   question right come first, fastest first (the latest of their main-answer timestamps); then points.
-- **Photos**: a shared photo wall.
+- **Photos**: "The Usual Suspects", a photo wall that only the host fills (upload and caption them on the host's desk).
 
 ## The host (`/admin.html`)
 
@@ -47,7 +47,7 @@ If Windows Firewall asks, allow Node on private networks.
 - **Standings settings**: when guests see them, and whether points count from every open round
   (fully live) or only closed rounds. With fully live scoring a guest could change an answer and watch
   their score move; closing each round as the next opens, or choosing "closed rounds only", prevents that.
-- Wire-service announcements to every phone, case-file text, guest and photo moderation.
+- Wire-service announcements to every phone, case-file text, guest moderation, and the suspects' photos.
 
 ## Content
 

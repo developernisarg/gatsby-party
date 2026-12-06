@@ -345,19 +345,10 @@ views.standings = {
 views.photos = {
   mount: () => `
     <div class="page-head">
-      <div class="numeral">The Society Pages</div>
-      <h1>Photographs</h1>
-      <p>Taken at the scene. Admissible in the gossip column only.</p>
+      <div class="numeral">Persons of Interest</div>
+      <h1>The Usual Suspects</h1>
+      <p>Look closely. Any one of them could have done it.</p>
     </div>
-    <form class="card" id="photo-form">
-      <input id="photo-file" type="file" accept="image/*" required>
-      <label for="photo-caption">Caption</label>
-      <input id="photo-caption" maxlength="140" placeholder="The accused, pictured enjoying a sidecar">
-      <div class="row" style="margin-top:12px">
-        <button type="submit" id="photo-btn">Submit to the Papers</button>
-        <span id="photo-status" class="small muted"></span>
-      </div>
-    </form>
     <div id="gallery" class="gallery"></div>`,
 
   update() {
@@ -366,9 +357,8 @@ views.photos = {
           <figure class="photo">
             <img src="${esc(p.url)}" alt="${esc(p.caption)}" loading="lazy" data-url="${esc(p.url)}" data-cap="${esc(p.caption)}">
             ${p.caption ? `<div class="cap">${esc(p.caption)}</div>` : ''}
-            <div class="by">${esc(p.by)} · ${timeOf(p.at)}</div>
           </figure>`).join('')
-      : '<div class="empty" style="grid-column:1/-1">No photographs yet. The society pages are, for once, empty.</div>';
+      : '<div class="empty" style="grid-column:1/-1">No suspects yet. The host is still rounding them up.</div>';
   },
 };
 
@@ -491,26 +481,6 @@ $('view').addEventListener('submit', async (e) => {
       btn.disabled = false;
     }
     return;
-  }
-
-  if (form.id === 'photo-form') {
-    const file = $('photo-file').files[0];
-    if (!file) return;
-    $('photo-btn').disabled = true;
-    $('photo-status').textContent = 'Developing…';
-    try {
-      const fd = new FormData();
-      fd.append('caption', $('photo-caption').value);
-      fd.append('photo', await shrinkImage(file));
-      await api('/api/photos', { method: 'POST', body: fd, headers: auth() });
-      form.reset();
-      $('photo-status').textContent = '';
-      toast('Photograph submitted to the papers.');
-    } catch (err) {
-      $('photo-status').textContent = err.message;
-    } finally {
-      $('photo-btn').disabled = false;
-    }
   }
 });
 

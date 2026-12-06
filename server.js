@@ -1,6 +1,6 @@
 ﻿// The Case of the Missing Envelope: A Gatsby Scandal. A 1920s mystery party app.
 // Rounds of evidence released by the host (admin), one shared statement (answers) page,
-// a live leaderboard and a guest photo wall. Run with `npm start`.
+// a live leaderboard and a photo wall of the usual suspects (uploaded by the host). Run with `npm start`.
 
 const express = require('express');
 const multer = require('multer');
@@ -424,18 +424,6 @@ app.put('/api/answers/:roundId', (req, res) => {
   res.json({ ok: true, answers: mine });
 });
 
-app.post('/api/photos', (req, res) => {
-  const player = findPlayer(req.get('x-token'));
-  if (!player) return res.status(401).json({ error: 'Please join the case first.' });
-  runUpload(photoUpload.single('photo'), req, res, () => {
-    if (!req.file) return res.status(400).json({ error: 'Please choose a JPEG, PNG, GIF or WebP photo.' });
-    const photo = { id: newId(), url: `/uploads/${req.file.filename}`, caption: clean(req.body.caption, 140), by: player.name, byId: player.id, at: now() };
-    state.photos.push(photo);
-    changed();
-    res.json(photo);
-  });
-});
-
 // ---------- admin (the host) ----------
 
 const admin = express.Router();
@@ -619,6 +607,26 @@ admin.delete('/players/:id', (req, res) => {
   state.players = state.players.filter((x) => x.id !== req.params.id);
   delete state.answers[req.params.id];
   delete state.overrides[req.params.id];
+  changed();
+  res.json({ ok: true });
+});
+
+// Photos tab ("The Usual Suspects"): only the host adds photos.
+admin.post('/photos', (req, res) => {
+  runUpload(photoUpload.array('photo', 40), req, res, () => {
+    const files = req.files || [];
+    if (!files.length) return res.status(400).json({ error: 'Please choose JPEG, PNG, GIF or WebP photos.' });
+    const caption = clean(req.body.caption, 140);
+    for (const f of files) state.photos.push({ id: newId(), url: `/uploads/${f.filename}`, caption, by: 'Host', at: now() });
+    changed();
+    res.json({ ok: true, added: files.length });
+  });
+});
+
+admin.put('/photos/:id', (req, res) => {
+  const photo = state.photos.find((x) => x.id === req.params.id);
+  if (!photo) return res.status(404).json({ error: 'No such photo.' });
+  photo.caption = clean(req.body.caption, 140);
   changed();
   res.json({ ok: true });
 });

@@ -227,14 +227,14 @@ function renderGrid() {
 }
 
 function renderPhotos() {
+  if ($('photos').contains(document.activeElement)) return; // don't clobber a caption being typed
   $('photos').innerHTML = A.photos.length
     ? A.photos
         .map(
           (p) => `
           <figure class="photo">
             <img src="${esc(p.url)}" alt="${esc(p.caption)}" loading="lazy" data-url="${esc(p.url)}" data-cap="${esc(p.caption)}">
-            ${p.caption ? `<div class="cap">${esc(p.caption)}</div>` : ''}
-            <div class="by">${esc(p.by)} · ${timeOf(p.at)}</div>
+            <input class="cap-edit" data-act="photo-cap" data-id="${p.id}" maxlength="140" value="${esc(p.caption)}" placeholder="Caption">
             <button class="small danger" style="margin-top:6px;width:100%" data-act="photo-del" data-id="${p.id}">Remove</button>
           </figure>`
         )
@@ -317,6 +317,9 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.matches('input[data-act="photo-cap"]')) {
+    return act(() => adminApi(`/photos/${e.target.dataset.id}`, { method: 'PUT', body: { caption: e.target.value } }), 'Caption saved');
+  }
   if (e.target.matches('input[type="file"][data-act="media"]')) {
     const input = e.target;
     const f = input.closest('form');
@@ -353,7 +356,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'lb-closed') act(() => adminApi('/settings', { method: 'PUT', body: { scoreClosedOnly: e.target.value === '1' } }), 'Saved');
 });
 
-document.addEventListener('submit', (e) => {
+document.addEventListener('submit', async (e) => {
   const f = e.target;
   if (f.id === 'login') return;
   e.preventDefault();
@@ -394,6 +397,37 @@ document.addEventListener('submit', (e) => {
     }, 'Sent to every phone');
   }
   if (f.id === 'q-form') return saveQuestion();
+  if (f.id === 'photo-form') {
+    const files = [...$('photo-file').files];
+    if (!files.length) return;
+    const bar = $('photo-progress');
+    const msg = $('photo-msg');
+    bar.classList.remove('hidden');
+    msg.className = 'feedback small';
+    msg.textContent = `Uploading ${files.length} photo${files.length > 1 ? 's' : ''}…`;
+    $('photo-btn').disabled = true;
+    try {
+      const fd = new FormData();
+      fd.append('caption', $('photo-caption').value);
+      files.forEach((x) => fd.append('photo', x));
+      await uploadWithProgress('/api/admin/photos', fd, pinHeader(), (p) => {
+        bar.firstElementChild.style.width = `${Math.round(p * 100)}%`;
+      });
+      f.reset();
+      msg.textContent = 'Uploaded.';
+      msg.classList.add('ok');
+      await refresh();
+    } catch (err) {
+      msg.textContent = err.message;
+      msg.classList.add('bad');
+    } finally {
+      $('photo-btn').disabled = false;
+      setTimeout(() => {
+        bar.classList.add('hidden');
+        bar.firstElementChild.style.width = '0';
+      }, 800);
+    }
+  }
 });
 
 // ---------------------------------------------------------------- question editor
