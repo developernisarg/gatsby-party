@@ -121,7 +121,13 @@ module.exports = {
           text: '',
           media: { type: 'video', url: '/uploads/round2-exhibitd.mp4', from: 'images/round2-exhibitd.mp4' },
         },
-        blank('Exhibit E'),
+        {
+          label: 'Exhibit E',
+          title: 'A Film',
+          text: '',
+          // images/sujit-boyorgirl.mp4, side bars cropped and compressed for phones (21 MB -> 3 MB).
+          media: { type: 'video', url: '/uploads/round2-exhibite.mp4', from: 'images/round2-exhibite.mp4' },
+        },
         blank('Exhibit F'),
       ],
       questions: [],
