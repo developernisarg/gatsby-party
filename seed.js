@@ -36,7 +36,7 @@ module.exports = {
       "You can change your answers as often as you like until the host closes the case after Round III.",
       "",
       "# How to Win",
-      "Every answer is time-stamped the moment you submit it. When the truth comes out, the detective who submitted the right answers to both questions first wins the bounty. Changing an answer restarts its clock, so be quick, but be right.",
+      "Every answer is time-stamped the moment you submit it. When the truth comes out, the detective who submitted the right answers to both questions first wins the bounty. If you answer correctly at 8:15 and later change it to something else, the 8:15 time is lost; changing it back to the right answer counts from the new time. So the winner is whoever had both answers right earliest and didn't change them afterwards.",
       "",
       "Nobody will tell you whether you're right until the big reveal. Trust your instincts, suspect everyone, and keep an eye on the dessert table.",
     ].join('\n'),
