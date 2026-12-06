@@ -12,7 +12,9 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.12",
     "express": "^4.21.2",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "serverless-http": "^4.0.0"
   }
 }

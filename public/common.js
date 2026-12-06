@@ -88,17 +88,27 @@ function uploadWithProgress(path, formData, headers, onProgress) {
   });
 }
 
-// Calls onChange whenever the server reports a new version. EventSource reconnects on its own.
-function subscribe(onChange) {
+// Calls onChange whenever the server reports a new version: asks every few seconds (a tiny request),
+// pauses while the page is hidden (phone locked, another app) and asks at once when it comes back.
+function subscribe(onChange, everyMs = 3000) {
   let last = null;
-  const es = new EventSource('/api/events');
-  es.onmessage = (e) => {
-    if (e.data !== last) {
-      last = e.data;
-      onChange();
-    }
-  };
-  return es;
+  let timer = null;
+  async function check() {
+    clearTimeout(timer);
+    try {
+      const r = await fetch('/api/version', { cache: 'no-store' });
+      const { version } = await r.json();
+      if (version !== last) {
+        last = version;
+        onChange();
+      }
+    } catch {}
+    if (!document.hidden) timer = setTimeout(check, everyMs);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check();
+  });
+  check();
 }
 
 function openLightbox(url, caption) {

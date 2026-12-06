@@ -114,7 +114,15 @@ module.exports = {
       title: 'Secrets & Scandals',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
       tiles: [
-        blank('Exhibit A'),
+        {
+          label: 'Exhibit A',
+          title: 'Three Photographs',
+          text: '',
+          media: {
+            type: 'gallery',
+            items: [1, 2, 3].map((n) => ({ type: 'image', url: `/uploads/round2-exhA-${n}.jpeg`, from: `images/round2-exhA-${n}.jpeg` })),
+          },
+        },
         blank('Exhibit B'),
         {
           label: 'Exhibit C',

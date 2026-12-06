@@ -17,6 +17,20 @@ The console prints the address guests open (phones must be on the same Wi-Fi) an
 (PowerShell: `$env:ADMIN_PIN='1922'; npm start`); change the port with `PORT`.
 If Windows Firewall asks, allow Node on private networks.
 
+## On Netlify (a website anyone can open)
+
+`netlify.toml` sets it up: the pages in `public/` are static files and `/api/*` and `/uploads/*` go to one
+function (`netlify/functions/api.js`) running the same game (`core.js`). Party data and uploads are kept in
+Netlify Blobs, so there is no database to set up.
+
+1. In Netlify, Site configuration > Environment variables: add `ADMIN_PIN` (the host's PIN). That is the only setting.
+2. Deploy (every push to `main` deploys).
+3. Copy this computer's party up (exhibits, questions, photos; guests are left behind unless `--keep-guests`):
+   `$env:ADMIN_PIN='<pin>'; node tools/push_to_site.js https://<site>.netlify.app`
+
+Limits there: each upload is at most 4 MB (photos are shrunk in the browser first; compress big videos),
+and phones check for news every 3 seconds instead of holding a live connection.
+
 ## Guests (`/`)
 
 - **Case**: a "Hello, Detective" welcome, the case summary and rules, and the three rounds. Sealed rounds show a lock, or a countdown
@@ -61,5 +75,5 @@ in `data/uploads/`. Party data from the first version of the app is backed up au
 `data/state-v1-backup-*.json` the first time this version starts.
 
 The exhibits start blank for you to fill in from the host's desk, except the pictures from the `images/` folder
-(every Round I exhibit, Round II Exhibits C, D and E, the Round III Exhibit C film), which are copied into `data/uploads/` when the state is first created. The `images/` folder
+(every Round I exhibit, Round II Exhibits A, C, D and E, the Round III Exhibit C film), which are copied into `data/uploads/` when the state is first created. The `images/` folder
 is not committed, since the repo is public. The starter questions are the two main questions in Round I (who has the envelope, and their motive), the two bonus questions in Round II (who's who, and their game) and the side bet (Boy or Girl?) in Round III.

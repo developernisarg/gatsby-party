@@ -1,30 +1,24 @@
 ﻿// The Case of the Missing Envelope: A Gatsby Scandal. A 1920s mystery party app.
 // Rounds of evidence released by the host (admin), one shared statement (answers) page,
-// a live leaderboard and a photo wall of the usual suspects (uploaded by the host). Run with `npm start`.
+// a live leaderboard and a photo wall of the usual suspects (uploaded by the host).
+//
+// This file runs it as a Node server with everything on disk (`npm start`). On Netlify the same
+// game (core.js) runs in netlify/functions/api.js with Netlify Blobs for storage.
 
 const express = require('express');
-const multer = require('multer');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const core = require('./core');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
-const SCHEMA = 2;
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const newId = () => crypto.randomBytes(6).toString('hex');
-const now = () => Date.now();
-const clean = (s, max) => String(s ?? '').trim().slice(0, max);
-const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const roman = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || String(n);
-
-// ---------- persistence ----------
 
 function loadConfig() {
   let cfg = {};
@@ -38,99 +32,45 @@ function loadConfig() {
   return cfg;
 }
 
-// A seed media entry with 'from' is a file in the app folder, copied into the uploads folder.
-function seedMedia(m) {
-  if (!m) return null;
-  if (m.type === 'gallery') {
-    const items = (m.items || []).map(seedMedia).filter(Boolean);
-    return items.length ? { type: 'gallery', items } : null;
-  }
-  if (m.from) {
-    const src = path.join(__dirname, m.from);
-    if (!fs.existsSync(src)) return null;
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-    fs.copyFileSync(src, path.join(UPLOAD_DIR, path.basename(m.url)));
-  }
-  return { type: m.type, url: m.url };
-}
+const config = loadConfig();
 
-function seedState() {
-  delete require.cache[require.resolve('./seed')];
-  const seed = require('./seed');
-  return {
-    schema: SCHEMA,
-    caseInfo: { ...seed.caseInfo },
-    // leaderboardAfterRound: 0 = always visible, -1 = hidden, n = once round n is open.
-    // scoreClosedOnly: count only rounds the host has closed (stops guests testing answers against the board).
-    settings: { leaderboardAfterRound: 2, scoreClosedOnly: false },
-    rounds: seed.rounds.map((r, i) => ({
-      id: newId(),
-      number: i + 1,
-      title: r.title,
-      tagline: r.tagline || '',
-      released: false,
-      releasedAt: null,
-      releaseAt: null,
-      locked: false,
-      tiles: r.tiles.map((t) => ({ id: newId(), label: t.label, title: t.title, text: t.text || '', media: seedMedia(t.media) })),
-      questions: r.questions.map((q) => makeQuestion(q)),
-    })),
-    players: [],
-    answers: {}, // playerId -> questionId -> { value, at }
-    overrides: {}, // playerId -> questionId -> true | false  (host's ruling beats the auto-check)
-    photos: [],
-    announcements: [],
-    version: 1,
-  };
-}
-
-// Question types: text, choice (one of the options), multi (pick up to `max` of the options),
-// match (a motive for each option picked in the multi question `source`).
-function makeQuestion(q) {
-  const options = (q.options || []).map((o) => clean(o, 120)).filter(Boolean);
-  const type = q.type === 'multi' && options.length ? 'multi' : q.type === 'match' && q.source ? 'match' : options.length ? 'choice' : 'text';
-  return {
-    id: q.id || newId(),
-    prompt: clean(q.prompt, 1000),
-    type,
-    options: type === 'match' ? [] : options,
-    max: type === 'multi' ? Math.max(1, Math.min(50, parseInt(q.max, 10) || 10)) : undefined,
-    source: type === 'match' ? clean(q.source, 40) : undefined,
-    answers: (q.answers || []).map((a) => clean(a, 200)).filter(Boolean),
-    points: Math.max(0, Math.min(1000, parseInt(q.points, 10) || 0)),
-    // A main question (whodunnit, motive) stays open until the last round closes; answering every
-    // main question correctly marks a detective as having solved the case, ranked by time.
-    main: !!q.main,
-  };
-}
+core.configure({
+  adminPin: config.adminPin,
+  files: {
+    put: (name, buffer) => fs.promises.writeFile(path.join(UPLOAD_DIR, name), buffer),
+    remove: (name) => fs.promises.rm(path.join(UPLOAD_DIR, name), { force: true }),
+    seedFrom: (src, name) => {
+      if (!fs.existsSync(src)) return false;
+      fs.copyFileSync(src, path.join(UPLOAD_DIR, name));
+      return true;
+    },
+  },
+});
 
 function loadState() {
-  if (!fs.existsSync(STATE_FILE)) return seedState();
+  if (!fs.existsSync(STATE_FILE)) return core.seedState();
   const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-  if (s.schema === SCHEMA) return s;
-  // Data from the first version of the app: keep a copy, carry the photos over, start the new case.
-  const backup = path.join(DATA_DIR, `state-v1-backup-${now()}.json`);
-  fs.copyFileSync(STATE_FILE, backup);
-  console.log(`  Older party data saved as data/${path.basename(backup)}; starting the new case fresh.`);
-  const fresh = seedState();
-  if (Array.isArray(s.photos)) fresh.photos = s.photos;
-  return fresh;
+  if (s.schema !== 2) {
+    const backup = path.join(DATA_DIR, `state-v1-backup-${Date.now()}.json`);
+    fs.copyFileSync(STATE_FILE, backup);
+    console.log(`  Older party data saved as data/${path.basename(backup)}; starting the new case fresh.`);
+  }
+  return core.upgradeState(s);
 }
+core.setState(loadState());
 
-const config = loadConfig();
-let state = loadState();
-
-// Write at most every 250 ms, but never postpone indefinitely while changes keep arriving.
+// Write at most every 250 ms after a change.
 let saveTimer = null;
 function writeNow() {
   clearTimeout(saveTimer);
   saveTimer = null;
+  core.clearDirty();
   const tmp = STATE_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(core.getState(), null, 2));
   fs.renameSync(tmp, STATE_FILE);
 }
-function save() {
-  if (!saveTimer) saveTimer = setTimeout(writeNow, 250);
+function saveSoon() {
+  if (core.isDirty() && !saveTimer) saveTimer = setTimeout(writeNow, 250);
 }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
   process.on(sig, () => {
@@ -140,584 +80,22 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
 }
 writeNow();
 
-// ---------- live updates (server-sent events) ----------
-
-const listeners = new Set();
-function changed() {
-  state.version += 1;
-  save();
-  for (const res of listeners) res.write(`data: ${state.version}\n\n`);
-}
-setInterval(() => {
-  for (const res of listeners) res.write(': ping\n\n');
-}, 25000);
-
-function announce(kind, text) {
-  state.announcements.push({ id: newId(), at: now(), kind, text });
-  if (state.announcements.length > 200) state.announcements = state.announcements.slice(-200);
-}
-
-// ---------- rounds ----------
-
-function releaseRound(r) {
-  if (r.released) return;
-  r.released = true;
-  r.releasedAt = now();
-  r.releaseAt = null;
-  announce('round', `Round ${roman(r.number)} is open: ${r.title}`);
-}
-
-// Scheduled releases.
-setInterval(() => {
-  let any = false;
-  for (const r of state.rounds) {
-    if (!r.released && r.releaseAt && r.releaseAt <= now()) {
-      releaseRound(r);
-      any = true;
-    }
-  }
-  if (any) changed();
-}, 1000);
-
-// ---------- scoring ----------
-
-function levenshtein(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return 2;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++) {
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    prev = cur;
-  }
-  return prev[b.length];
-}
-
-// Case, spaces and punctuation never matter. Written answers of 5+ letters (no digits) forgive one typo.
-function autoCorrect(q, value) {
-  const v = normalize(value);
-  if (!v || !q.answers.length) return false;
-  return q.answers.some((a) => {
-    const n = normalize(a);
-    if (n === v) return true;
-    return q.type === 'text' && n.length >= 5 && !/\d/.test(n) && levenshtein(n, v) <= 1;
-  });
-}
-
-const parseList = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
-const parseMap = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
-
-// Match questions: one accepted line per suspect, "Suspect: keyword / another keyword".
-function matchKey(q) {
-  return q.answers.map((line) => {
-    const i = line.indexOf(':');
-    return i < 0 ? null : { who: normalize(line.slice(0, i)), keys: line.slice(i + 1).split('/').map(normalize).filter(Boolean) };
-  }).filter((x) => x && x.who && x.keys.length);
-}
-
-// Most points a question can give: per correct suspect / motive for multi and match questions.
-function maxPoints(q) {
-  if (q.type === 'multi') return q.answers.length * q.points;
-  if (q.type === 'match') return matchKey(q).length * q.points;
-  return q.points;
-}
-
-// Points before any ruling by the host.
-function autoPoints(q, value) {
-  if (!value || !q.answers.length) return 0;
-  if (q.type === 'multi') {
-    const ok = new Set(q.answers.map(normalize));
-    let right = 0;
-    let wrong = 0;
-    for (const pick of parseList(value)) (ok.has(normalize(pick)) ? right++ : wrong++);
-    return Math.max(0, right - wrong) * q.points; // a wrong pick cancels a right one
-  }
-  if (q.type === 'match') {
-    const given = {};
-    for (const [k, v] of Object.entries(parseMap(value))) given[normalize(k)] = normalize(v);
-    return matchKey(q).filter((m) => given[m.who] && m.keys.some((k) => given[m.who].includes(k))).length * q.points;
-  }
-  return autoCorrect(q, value) ? q.points : 0;
-}
-
-// The host's ruling (accept = full points, reject = none) beats the automatic check.
-function questionPoints(playerId, q) {
-  const o = state.overrides[playerId]?.[q.id];
-  if (o === true) return maxPoints(q);
-  if (o === false) return 0;
-  const a = state.answers[playerId]?.[q.id];
-  return a ? autoPoints(q, a.value) : 0;
-}
-
-function verdict(playerId, q) {
-  return questionPoints(playerId, q) > 0;
-}
-
-// The case closes when the last round is closed; until then the main questions stay open.
-function caseClosed() {
-  const last = state.rounds[state.rounds.length - 1];
-  return !!last?.locked;
-}
-
-function questionLocked(r, q) {
-  return q.main ? caseClosed() : r.locked;
-}
-
-// When a detective's answers to every main question became correct: the latest of their timestamps.
-function solvedAt(playerId) {
-  const mains = state.rounds.filter((r) => r.released).flatMap((r) => r.questions).filter((q) => q.main);
-  if (!mains.length) return null;
-  let at = 0;
-  for (const q of mains) {
-    const a = state.answers[playerId]?.[q.id];
-    if (!a || !verdict(playerId, q)) return null;
-    at = Math.max(at, a.at);
-  }
-  return at;
-}
-
-function scoredRounds() {
-  return state.rounds.filter((r) => r.released && (!state.settings.scoreClosedOnly || r.locked));
-}
-
-function leaderboard() {
-  const qs = scoredRounds().flatMap((r) => r.questions);
-  const allQs = state.rounds.filter((r) => r.released).flatMap((r) => r.questions);
-  return state.players
-    .map((p) => {
-      const mine = state.answers[p.id] || {};
-      let score = 0;
-      let filed = 0;
-      let lastAt = 0;
-      for (const q of allQs) {
-        if (mine[q.id]) {
-          filed += 1;
-          lastAt = Math.max(lastAt, mine[q.id].at);
-        }
-      }
-      // Tie-break: when the detective's final correct answers were in (the latest of them).
-      let correctAt = 0;
-      for (const q of qs) {
-        const pts = questionPoints(p.id, q);
-        if (pts > 0) {
-          score += pts;
-          correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
-        }
-      }
-      return { id: p.id, name: p.name, score, filed, lastAt, correctAt: correctAt || null, solvedAt: solvedAt(p.id) };
-    })
-    // Highest total score wins; a tie goes to the earliest correct final submission.
-    .sort((a, b) => b.score - a.score || (a.correctAt || Infinity) - (b.correctAt || Infinity) || a.name.localeCompare(b.name));
-}
-
-function leaderboardVisible() {
-  const n = state.settings.leaderboardAfterRound;
-  if (n === 0) return true;
-  if (n < 0) return false;
-  return state.rounds.some((r) => r.number >= n && r.released);
-}
-
-// ---------- views ----------
-
-function findPlayer(token) {
-  return token ? state.players.find((p) => p.token === token) : null;
-}
-
-function publicState(player) {
-  const visible = leaderboardVisible();
-  return {
-    version: state.version,
-    serverNow: now(),
-    caseInfo: state.caseInfo,
-    me: player ? { id: player.id, name: player.name } : null,
-    leaderboardAfterRound: state.settings.leaderboardAfterRound,
-    caseClosed: caseClosed(),
-    rounds: state.rounds.map((r) => ({
-      id: r.id,
-      number: r.number,
-      title: r.title,
-      tagline: r.tagline,
-      released: r.released,
-      releaseAt: r.releaseAt,
-      locked: r.locked,
-      tiles: r.released && player ? r.tiles : [],
-      questions: r.released && player ? r.questions.map(({ answers, ...q }) => q) : [],
-    })),
-    myAnswers: player ? state.answers[player.id] || {} : {},
-    leaderboardVisible: visible,
-    leaderboard: visible && player ? leaderboard().map(({ lastAt, ...row }) => row) : [],
-    photos: player ? state.photos.slice().reverse() : [],
-    announcements: state.announcements.slice(-20).reverse(),
-  };
-}
-
-function adminState() {
-  const grid = {};
-  for (const p of state.players) {
-    grid[p.id] = {};
-    for (const r of state.rounds) {
-      for (const q of r.questions) {
-        const a = state.answers[p.id]?.[q.id];
-        const o = state.overrides[p.id]?.[q.id];
-        grid[p.id][q.id] = {
-          value: a ? a.value : '',
-          at: a ? a.at : null,
-          auto: a ? autoPoints(q, a.value) > 0 : false,
-          earned: questionPoints(p.id, q),
-          max: maxPoints(q),
-          override: o === true || o === false ? o : null,
-        };
-      }
-    }
-  }
-  return {
-    version: state.version,
-    serverNow: now(),
-    caseInfo: state.caseInfo,
-    settings: state.settings,
-    caseClosed: caseClosed(),
-    rounds: state.rounds,
-    players: state.players.map(({ token, ...p }) => p),
-    grid,
-    leaderboard: leaderboard(),
-    leaderboardVisible: leaderboardVisible(),
-    photos: state.photos.slice().reverse(),
-    announcements: state.announcements.slice(-40).reverse(),
-  };
-}
-
-// ---------- uploads ----------
-
-const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp' };
-const VIDEO_TYPES = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
-
-function makeUpload(types, maxBytes) {
-  return multer({
-    storage: multer.diskStorage({
-      destination: UPLOAD_DIR,
-      filename: (req, file, cb) => cb(null, `${now()}-${newId()}${types[file.mimetype]}`),
-    }),
-    limits: { fileSize: maxBytes },
-    fileFilter: (req, file, cb) => cb(null, Boolean(types[file.mimetype])),
-  });
-}
-const photoUpload = makeUpload(IMAGE_TYPES, 20 * 1024 * 1024);
-const mediaUpload = makeUpload({ ...IMAGE_TYPES, ...VIDEO_TYPES }, 500 * 1024 * 1024);
-
-// Every uploaded file a tile's media uses (a gallery holds several).
-function removeMedia(media) {
-  if (!media) return;
-  for (const m of media.type === 'gallery' ? media.items || [] : [media]) removeUpload(m.url);
-}
-
-function removeUpload(url) {
-  if (typeof url === 'string' && url.startsWith('/uploads/')) {
-    fs.rm(path.join(UPLOAD_DIR, path.basename(url)), { force: true }, () => {});
-  }
-}
-
-function runUpload(mw, req, res, next) {
-  mw(req, res, (err) => {
-    if (err) {
-      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'That file is too large.' : err.message;
-      return res.status(400).json({ error: msg });
-    }
-    next();
-  });
-}
-
-// ---------- app ----------
-
 const app = express();
-app.use(express.json({ limit: '200kb' }));
 app.get('/host.html', (req, res) => res.redirect('/admin.html'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
-
-app.get('/api/events', (req, res) => {
-  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-  res.flushHeaders();
-  res.write(`data: ${state.version}\n\n`);
-  listeners.add(res);
-  req.on('close', () => listeners.delete(res));
-});
-
-app.get('/api/state', (req, res) => res.json(publicState(findPlayer(req.get('x-token')))));
-
-app.post('/api/join', (req, res) => {
-  const name = clean(req.body.name, 30);
-  if (!name) return res.status(400).json({ error: 'Every detective needs a name.' });
-  if (state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
-    return res.status(409).json({ error: 'Another detective already goes by that name. Try a variation.' });
-  }
-  const player = { id: newId(), token: crypto.randomBytes(16).toString('hex'), name, joinedAt: now() };
-  state.players.push(player);
-  changed();
-  res.json({ token: player.token });
-});
-
-app.put('/api/answers/:roundId', (req, res) => {
-  const player = findPlayer(req.get('x-token'));
-  if (!player) return res.status(401).json({ error: 'Please join the case first.' });
-  const r = state.rounds.find((x) => x.id === req.params.roundId);
-  if (!r || !r.released) return res.status(404).json({ error: 'That round is still sealed.' });
-  if (r.questions.every((q) => questionLocked(r, q))) return res.status(423).json({ error: 'The host has closed this round. Answers are final.' });
-
-  const input = req.body.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
-  const mine = (state.answers[player.id] ||= {});
-  let any = false;
-  for (const q of r.questions) {
-    if (!(q.id in input) || questionLocked(r, q)) continue;
-    let v = clean(input[q.id], 200);
-    if (q.type === 'choice' && v && !q.options.includes(v)) continue;
-    if (q.type === 'multi') {
-      const picks = new Set(parseList(input[q.id]));
-      const list = q.options.filter((o) => picks.has(o)).slice(0, q.max);
-      v = list.length ? JSON.stringify(list) : '';
-    }
-    if (q.type === 'match') {
-      const src = state.rounds.flatMap((x) => x.questions).find((x) => x.id === q.source);
-      const given = parseMap(input[q.id]);
-      const out = {};
-      for (const o of src ? src.options : []) {
-        const m = clean(given[o], 200);
-        if (m) out[o] = m;
-      }
-      v = Object.keys(out).length ? JSON.stringify(out) : '';
-    }
-    if (v === (mine[q.id]?.value || '')) continue;
-    if (v) mine[q.id] = { value: v, at: now() };
-    else delete mine[q.id];
-    if (state.overrides[player.id]) delete state.overrides[player.id][q.id]; // a new answer needs a new ruling
-    any = true;
-  }
-  if (any) changed();
-  res.json({ ok: true, answers: mine });
-});
-
-// ---------- admin (the host) ----------
-
-const admin = express.Router();
-admin.use((req, res, next) => {
-  const a = Buffer.from(String(req.get('x-admin-pin') || ''));
-  const b = Buffer.from(config.adminPin);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: "That is not the host's PIN." });
+// Any request may change the state: save once it has been handled.
+app.use((req, res, next) => {
+  res.on('finish', saveSoon);
   next();
 });
+app.use(core.app);
 
-const getRound = (req, res) => {
-  const r = state.rounds.find((x) => x.id === req.params.rid);
-  if (!r) res.status(404).json({ error: 'No such round.' });
-  return r;
-};
-const getTile = (r, req, res) => {
-  const t = r.tiles.find((x) => x.id === req.params.tid);
-  if (!t) res.status(404).json({ error: 'No such exhibit.' });
-  return t;
-};
-
-admin.get('/state', (req, res) => res.json(adminState()));
-
-admin.put('/case', (req, res) => {
-  const c = state.caseInfo;
-  if (req.body.department !== undefined) c.department = clean(req.body.department, 120);
-  if (req.body.caseNo !== undefined) c.caseNo = clean(req.body.caseNo, 120);
-  if (req.body.title !== undefined) c.title = clean(req.body.title, 160);
-  if (req.body.intro !== undefined) c.intro = clean(req.body.intro, 8000);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.put('/settings', (req, res) => {
-  if (req.body.leaderboardAfterRound !== undefined) {
-    const n = parseInt(req.body.leaderboardAfterRound, 10);
-    if (Number.isFinite(n)) state.settings.leaderboardAfterRound = Math.max(-1, Math.min(state.rounds.length, n));
-  }
-  if (req.body.scoreClosedOnly !== undefined) state.settings.scoreClosedOnly = !!req.body.scoreClosedOnly;
-  changed();
-  res.json({ ok: true });
-});
-
-admin.put('/rounds/:rid', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  const b = req.body;
-  if (b.title !== undefined) r.title = clean(b.title, 160) || r.title;
-  if (b.tagline !== undefined) r.tagline = clean(b.tagline, 300);
-  if (b.locked !== undefined) {
-    const was = r.locked;
-    r.locked = !!b.locked;
-    if (r.locked && !was && r.released) {
-      announce('round', r === state.rounds[state.rounds.length - 1]
-        ? `Round ${roman(r.number)} is closed, and so is the case. All answers are final.`
-        : `Round ${roman(r.number)} is closed. Its answers are final.`);
-    }
-  }
-  if (b.releaseAt !== undefined) {
-    const t = b.releaseAt === null ? null : Number(b.releaseAt);
-    r.releaseAt = t && Number.isFinite(t) ? t : null;
-  }
-  if (b.released !== undefined) {
-    if (b.released) releaseRound(r);
-    else {
-      r.released = false;
-      r.releasedAt = null;
-    }
-  }
-  changed();
-  res.json({ ok: true });
-});
-
-admin.put('/rounds/:rid/tiles/:tid', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  const t = getTile(r, req, res);
-  if (!t) return;
-  if (req.body.label !== undefined) t.label = clean(req.body.label, 60);
-  if (req.body.title !== undefined) t.title = clean(req.body.title, 160);
-  if (req.body.text !== undefined) t.text = clean(req.body.text, 6000);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.post('/rounds/:rid/tiles/:tid/media', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  const t = getTile(r, req, res);
-  if (!t) return;
-  // One file: an image or a video. Several images: a gallery, shown one after another.
-  runUpload(mediaUpload.array('file', 12), req, res, () => {
-    const files = req.files || [];
-    if (!files.length) return res.status(400).json({ error: 'Choose an image (JPEG, PNG, GIF, WebP) or a video (MP4, WebM, MOV).' });
-    const one = (f) => ({ type: f.mimetype.startsWith('video/') ? 'video' : 'image', url: `/uploads/${f.filename}` });
-    if (files.length > 1 && files.some((f) => f.mimetype.startsWith('video/'))) {
-      files.forEach((f) => removeUpload(`/uploads/${f.filename}`));
-      return res.status(400).json({ error: 'Several files make a gallery of images; upload a video on its own.' });
-    }
-    removeMedia(t.media);
-    t.media = files.length > 1 ? { type: 'gallery', items: files.map(one) } : one(files[0]);
-    changed();
-    res.json({ ok: true, media: t.media });
-  });
-});
-
-admin.delete('/rounds/:rid/tiles/:tid/media', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  const t = getTile(r, req, res);
-  if (!t) return;
-  removeMedia(t.media);
-  t.media = null;
-  changed();
-  res.json({ ok: true });
-});
-
-function questionFromBody(b, existingId) {
-  const lines = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n'));
-  return makeQuestion({
-    id: existingId,
-    prompt: b.prompt,
-    options: b.type === 'choice' || b.type === 'multi' ? lines(b.options) : [],
-    answers: lines(b.answers),
-    points: b.points,
-    main: b.main,
-    type: b.type,
-    max: b.max,
-    source: b.source,
-  });
-}
-
-admin.post('/rounds/:rid/questions', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  const q = questionFromBody(req.body);
-  if (!q.prompt) return res.status(400).json({ error: 'A question needs wording.' });
-  if ((req.body.type === 'choice' || req.body.type === 'multi') && q.options.length < 2) return res.status(400).json({ error: 'This question needs at least two choices.' });
-  if (req.body.type === 'match' && !q.source) return res.status(400).json({ error: 'Choose the "pick suspects" question this one follows.' });
-  r.questions.push(q);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.put('/rounds/:rid/questions/:qid', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  const i = r.questions.findIndex((x) => x.id === req.params.qid);
-  if (i < 0) return res.status(404).json({ error: 'No such question.' });
-  const q = questionFromBody(req.body, r.questions[i].id);
-  if (!q.prompt) return res.status(400).json({ error: 'A question needs wording.' });
-  if ((req.body.type === 'choice' || req.body.type === 'multi') && q.options.length < 2) return res.status(400).json({ error: 'This question needs at least two choices.' });
-  if (req.body.type === 'match' && !q.source) return res.status(400).json({ error: 'Choose the "pick suspects" question this one follows.' });
-  r.questions[i] = q;
-  changed();
-  res.json({ ok: true });
-});
-
-admin.delete('/rounds/:rid/questions/:qid', (req, res) => {
-  const r = getRound(req, res);
-  if (!r) return;
-  r.questions = r.questions.filter((x) => x.id !== req.params.qid);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.post('/overrides', (req, res) => {
-  const { playerId, questionId, value } = req.body;
-  if (!state.players.some((p) => p.id === playerId)) return res.status(404).json({ error: 'No such guest.' });
-  const o = (state.overrides[playerId] ||= {});
-  if (value === true || value === false) o[questionId] = value;
-  else delete o[questionId];
-  changed();
-  res.json({ ok: true });
-});
-
-admin.post('/announce', (req, res) => {
-  const text = clean(req.body.text, 300);
-  if (!text) return res.status(400).json({ error: 'The wire service needs a message.' });
-  announce('host', text);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.delete('/players/:id', (req, res) => {
-  state.players = state.players.filter((x) => x.id !== req.params.id);
-  delete state.answers[req.params.id];
-  delete state.overrides[req.params.id];
-  changed();
-  res.json({ ok: true });
-});
-
-// Photos tab ("The Usual Suspects"): only the host adds photos.
-admin.post('/photos', (req, res) => {
-  runUpload(photoUpload.array('photo', 40), req, res, () => {
-    const files = req.files || [];
-    if (!files.length) return res.status(400).json({ error: 'Please choose JPEG, PNG, GIF or WebP photos.' });
-    const caption = clean(req.body.caption, 140);
-    for (const f of files) state.photos.push({ id: newId(), url: `/uploads/${f.filename}`, caption, by: 'Host', at: now() });
-    changed();
-    res.json({ ok: true, added: files.length });
-  });
-});
-
-admin.put('/photos/:id', (req, res) => {
-  const photo = state.photos.find((x) => x.id === req.params.id);
-  if (!photo) return res.status(404).json({ error: 'No such photo.' });
-  photo.caption = clean(req.body.caption, 140);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.delete('/photos/:id', (req, res) => {
-  const photo = state.photos.find((x) => x.id === req.params.id);
-  if (!photo) return res.status(404).json({ error: 'No such photo.' });
-  state.photos = state.photos.filter((x) => x !== photo);
-  removeUpload(photo.url);
-  changed();
-  res.json({ ok: true });
-});
-
-app.use('/api/admin', admin);
+// Scheduled releases.
+setInterval(() => {
+  core.applySchedule();
+  saveSoon();
+}, 1000);
 
 app.listen(PORT, '0.0.0.0', () => {
   const addrs = Object.values(os.networkInterfaces())

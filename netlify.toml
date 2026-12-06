@@ -1,0 +1,38 @@
+# Netlify: the pages in public/ are served as static files; /api/* and /uploads/* go to one function
+# (netlify/functions/api.js). Party data and uploads live in Netlify Blobs: no database to set up.
+# The one setting to add in Netlify (Site configuration > Environment variables): ADMIN_PIN.
+
+[build]
+  publish = "public"
+  command = "echo 'No build step'"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["express", "multer", "serverless-http", "@netlify/blobs"]
+  included_files = ["seed.js"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/uploads/*"
+  to = "/.netlify/functions/api/uploads/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/host.html"
+  to = "/admin.html"
+  status = 301
+
+# Pages and scripts are checked for a newer copy on every load, so a deploy reaches phones at once.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

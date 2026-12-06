@@ -1,0 +1,731 @@
+// The game itself: state, scoring and every API route. Storage is plugged in by the runtime:
+// server.js (a Node server with files on disk) or netlify/functions/api.js (Netlify Blobs).
+
+const express = require('express');
+const multer = require('multer');
+const crypto = require('crypto');
+const path = require('path');
+
+const SCHEMA = 2;
+
+// Set by the runtime with configure().
+let files = null; // { put(name, buffer, mime), remove(name), seedFrom(srcPath, name) -> bool }
+let adminPin = '';
+let uploadLimit = 500 * 1024 * 1024;
+let onChange = () => {};
+let state = null;
+let dirty = false;
+
+function configure(opts) {
+  files = opts.files;
+  adminPin = opts.adminPin ? String(opts.adminPin) : '';
+  if (opts.uploadLimit) uploadLimit = opts.uploadLimit;
+  if (opts.onChange) onChange = opts.onChange;
+}
+
+const newId = () => crypto.randomBytes(6).toString('hex');
+const now = () => Date.now();
+const clean = (s, max) => String(s ?? '').trim().slice(0, max);
+const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const roman = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || String(n);
+
+// ---------- persistence ----------
+
+// A seed media entry with 'from' is a file in the app folder, copied into the uploads folder.
+function seedMedia(m) {
+  if (!m) return null;
+  if (m.type === 'gallery') {
+    const items = (m.items || []).map(seedMedia).filter(Boolean);
+    return items.length ? { type: 'gallery', items } : null;
+  }
+  if (m.from) {
+    if (!files.seedFrom(path.join(__dirname, m.from), path.basename(m.url))) return null;
+  }
+  return { type: m.type, url: m.url };
+}
+
+function seedState() {
+  try { delete require.cache[require.resolve('./seed')]; } catch {}
+  const seed = require('./seed');
+  return {
+    schema: SCHEMA,
+    caseInfo: { ...seed.caseInfo },
+    // leaderboardAfterRound: 0 = always visible, -1 = hidden, n = once round n is open.
+    // scoreClosedOnly: count only rounds the host has closed (stops guests testing answers against the board).
+    settings: { leaderboardAfterRound: 2, scoreClosedOnly: false },
+    rounds: seed.rounds.map((r, i) => ({
+      id: newId(),
+      number: i + 1,
+      title: r.title,
+      tagline: r.tagline || '',
+      released: false,
+      releasedAt: null,
+      releaseAt: null,
+      locked: false,
+      tiles: r.tiles.map((t) => ({ id: newId(), label: t.label, title: t.title, text: t.text || '', media: seedMedia(t.media) })),
+      questions: r.questions.map((q) => makeQuestion(q)),
+    })),
+    players: [],
+    answers: {}, // playerId -> questionId -> { value, at }
+    overrides: {}, // playerId -> questionId -> true | false  (host's ruling beats the auto-check)
+    photos: [],
+    announcements: [],
+    version: 1,
+  };
+}
+
+// Question types: text, choice (one of the options), multi (pick up to `max` of the options),
+// match (a motive for each option picked in the multi question `source`).
+function makeQuestion(q) {
+  const options = (q.options || []).map((o) => clean(o, 120)).filter(Boolean);
+  const type = q.type === 'multi' && options.length ? 'multi' : q.type === 'match' && q.source ? 'match' : options.length ? 'choice' : 'text';
+  return {
+    id: q.id || newId(),
+    prompt: clean(q.prompt, 1000),
+    type,
+    options: type === 'match' ? [] : options,
+    max: type === 'multi' ? Math.max(1, Math.min(50, parseInt(q.max, 10) || 10)) : undefined,
+    source: type === 'match' ? clean(q.source, 40) : undefined,
+    answers: (q.answers || []).map((a) => clean(a, 200)).filter(Boolean),
+    points: Math.max(0, Math.min(1000, parseInt(q.points, 10) || 0)),
+    // A main question (whodunnit, motive) stays open until the last round closes; answering every
+    // main question correctly marks a detective as having solved the case, ranked by time.
+    main: !!q.main,
+  };
+}
+
+// A state saved by the first version of the app starts the new case fresh (its photos carry over).
+function upgradeState(s) {
+  if (!s) return seedState();
+  if (s.schema === SCHEMA) return s;
+  const fresh = seedState();
+  if (Array.isArray(s.photos)) fresh.photos = s.photos;
+  return fresh;
+}
+
+const getState = () => state;
+function setState(s) {
+  state = s;
+  dirty = false;
+}
+const isDirty = () => dirty;
+const clearDirty = () => { dirty = false; };
+
+function changed() {
+  state.version += 1;
+  dirty = true;
+  onChange(state.version);
+}
+
+function announce(kind, text) {
+  state.announcements.push({ id: newId(), at: now(), kind, text });
+  if (state.announcements.length > 200) state.announcements = state.announcements.slice(-200);
+}
+
+// ---------- rounds ----------
+
+function releaseRound(r) {
+  if (r.released) return;
+  r.released = true;
+  r.releasedAt = now();
+  r.releaseAt = null;
+  announce('round', `Round ${roman(r.number)} is open: ${r.title}`);
+}
+
+// Scheduled releases: the runtime calls this every second (server) or before each request (Netlify).
+function applySchedule() {
+  let any = false;
+  for (const r of state.rounds) {
+    if (!r.released && r.releaseAt && r.releaseAt <= now()) {
+      releaseRound(r);
+      any = true;
+    }
+  }
+  if (any) changed();
+}
+// The earliest scheduled release still to come (or null).
+const nextReleaseAt = () => state.rounds.filter((r) => !r.released && r.releaseAt).reduce((m, r) => (m && m < r.releaseAt ? m : r.releaseAt), null);
+
+// ---------- scoring ----------
+
+function levenshtein(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// Case, spaces and punctuation never matter. Written answers of 5+ letters (no digits) forgive one typo.
+function autoCorrect(q, value) {
+  const v = normalize(value);
+  if (!v || !q.answers.length) return false;
+  return q.answers.some((a) => {
+    const n = normalize(a);
+    if (n === v) return true;
+    return q.type === 'text' && n.length >= 5 && !/\d/.test(n) && levenshtein(n, v) <= 1;
+  });
+}
+
+const parseList = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
+const parseMap = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+
+// Match questions: one accepted line per suspect, "Suspect: keyword / another keyword".
+function matchKey(q) {
+  return q.answers.map((line) => {
+    const i = line.indexOf(':');
+    return i < 0 ? null : { who: normalize(line.slice(0, i)), keys: line.slice(i + 1).split('/').map(normalize).filter(Boolean) };
+  }).filter((x) => x && x.who && x.keys.length);
+}
+
+// Most points a question can give: per correct suspect / motive for multi and match questions.
+function maxPoints(q) {
+  if (q.type === 'multi') return q.answers.length * q.points;
+  if (q.type === 'match') return matchKey(q).length * q.points;
+  return q.points;
+}
+
+// Points before any ruling by the host.
+function autoPoints(q, value) {
+  if (!value || !q.answers.length) return 0;
+  if (q.type === 'multi') {
+    const ok = new Set(q.answers.map(normalize));
+    let right = 0;
+    let wrong = 0;
+    for (const pick of parseList(value)) (ok.has(normalize(pick)) ? right++ : wrong++);
+    return Math.max(0, right - wrong) * q.points; // a wrong pick cancels a right one
+  }
+  if (q.type === 'match') {
+    const given = {};
+    for (const [k, v] of Object.entries(parseMap(value))) given[normalize(k)] = normalize(v);
+    return matchKey(q).filter((m) => given[m.who] && m.keys.some((k) => given[m.who].includes(k))).length * q.points;
+  }
+  return autoCorrect(q, value) ? q.points : 0;
+}
+
+// The host's ruling (accept = full points, reject = none) beats the automatic check.
+function questionPoints(playerId, q) {
+  const o = state.overrides[playerId]?.[q.id];
+  if (o === true) return maxPoints(q);
+  if (o === false) return 0;
+  const a = state.answers[playerId]?.[q.id];
+  return a ? autoPoints(q, a.value) : 0;
+}
+
+function verdict(playerId, q) {
+  return questionPoints(playerId, q) > 0;
+}
+
+// The case closes when the last round is closed; until then the main questions stay open.
+function caseClosed() {
+  const last = state.rounds[state.rounds.length - 1];
+  return !!last?.locked;
+}
+
+function questionLocked(r, q) {
+  return q.main ? caseClosed() : r.locked;
+}
+
+// When a detective's answers to every main question became correct: the latest of their timestamps.
+function solvedAt(playerId) {
+  const mains = state.rounds.filter((r) => r.released).flatMap((r) => r.questions).filter((q) => q.main);
+  if (!mains.length) return null;
+  let at = 0;
+  for (const q of mains) {
+    const a = state.answers[playerId]?.[q.id];
+    if (!a || !verdict(playerId, q)) return null;
+    at = Math.max(at, a.at);
+  }
+  return at;
+}
+
+function scoredRounds() {
+  return state.rounds.filter((r) => r.released && (!state.settings.scoreClosedOnly || r.locked));
+}
+
+function leaderboard() {
+  const qs = scoredRounds().flatMap((r) => r.questions);
+  const allQs = state.rounds.filter((r) => r.released).flatMap((r) => r.questions);
+  return state.players
+    .map((p) => {
+      const mine = state.answers[p.id] || {};
+      let score = 0;
+      let filed = 0;
+      let lastAt = 0;
+      for (const q of allQs) {
+        if (mine[q.id]) {
+          filed += 1;
+          lastAt = Math.max(lastAt, mine[q.id].at);
+        }
+      }
+      // Tie-break: when the detective's final correct answers were in (the latest of them).
+      let correctAt = 0;
+      for (const q of qs) {
+        const pts = questionPoints(p.id, q);
+        if (pts > 0) {
+          score += pts;
+          correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
+        }
+      }
+      return { id: p.id, name: p.name, score, filed, lastAt, correctAt: correctAt || null, solvedAt: solvedAt(p.id) };
+    })
+    // Highest total score wins; a tie goes to the earliest correct final submission.
+    .sort((a, b) => b.score - a.score || (a.correctAt || Infinity) - (b.correctAt || Infinity) || a.name.localeCompare(b.name));
+}
+
+function leaderboardVisible() {
+  const n = state.settings.leaderboardAfterRound;
+  if (n === 0) return true;
+  if (n < 0) return false;
+  return state.rounds.some((r) => r.number >= n && r.released);
+}
+
+// ---------- views ----------
+
+function findPlayer(token) {
+  return token ? state.players.find((p) => p.token === token) : null;
+}
+
+function publicState(player) {
+  const visible = leaderboardVisible();
+  return {
+    version: state.version,
+    serverNow: now(),
+    caseInfo: state.caseInfo,
+    me: player ? { id: player.id, name: player.name } : null,
+    leaderboardAfterRound: state.settings.leaderboardAfterRound,
+    caseClosed: caseClosed(),
+    rounds: state.rounds.map((r) => ({
+      id: r.id,
+      number: r.number,
+      title: r.title,
+      tagline: r.tagline,
+      released: r.released,
+      releaseAt: r.releaseAt,
+      locked: r.locked,
+      tiles: r.released && player ? r.tiles : [],
+      questions: r.released && player ? r.questions.map(({ answers, ...q }) => q) : [],
+    })),
+    myAnswers: player ? state.answers[player.id] || {} : {},
+    leaderboardVisible: visible,
+    leaderboard: visible && player ? leaderboard().map(({ lastAt, ...row }) => row) : [],
+    photos: player ? state.photos.slice().reverse() : [],
+    announcements: state.announcements.slice(-20).reverse(),
+  };
+}
+
+function adminState() {
+  const grid = {};
+  for (const p of state.players) {
+    grid[p.id] = {};
+    for (const r of state.rounds) {
+      for (const q of r.questions) {
+        const a = state.answers[p.id]?.[q.id];
+        const o = state.overrides[p.id]?.[q.id];
+        grid[p.id][q.id] = {
+          value: a ? a.value : '',
+          at: a ? a.at : null,
+          auto: a ? autoPoints(q, a.value) > 0 : false,
+          earned: questionPoints(p.id, q),
+          max: maxPoints(q),
+          override: o === true || o === false ? o : null,
+        };
+      }
+    }
+  }
+  return {
+    version: state.version,
+    serverNow: now(),
+    caseInfo: state.caseInfo,
+    settings: state.settings,
+    caseClosed: caseClosed(),
+    rounds: state.rounds,
+    players: state.players.map(({ token, ...p }) => p),
+    grid,
+    leaderboard: leaderboard(),
+    leaderboardVisible: leaderboardVisible(),
+    photos: state.photos.slice().reverse(),
+    announcements: state.announcements.slice(-40).reverse(),
+  };
+}
+
+// ---------- uploads ----------
+
+const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp' };
+const VIDEO_TYPES = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
+
+function makeUpload(types, maxFiles) {
+  return (field) => multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: uploadLimit, files: maxFiles },
+    fileFilter: (req, file, cb) => cb(null, Boolean(types[file.mimetype])),
+  }).array(field, maxFiles);
+}
+const photoUpload = makeUpload(IMAGE_TYPES, 40);
+const mediaUpload = makeUpload({ ...IMAGE_TYPES, ...VIDEO_TYPES }, 12);
+
+// Stores the uploaded files; returns their /uploads/ URLs.
+async function storeFiles(list) {
+  const urls = [];
+  for (const f of list) {
+    const name = `${now()}-${newId()}${IMAGE_TYPES[f.mimetype] || VIDEO_TYPES[f.mimetype]}`;
+    await files.put(name, f.buffer, f.mimetype);
+    urls.push(`/uploads/${name}`);
+  }
+  return urls;
+}
+
+// Every uploaded file a tile's media uses (a gallery holds several).
+function removeMedia(media) {
+  if (!media) return;
+  for (const m of media.type === 'gallery' ? media.items || [] : [media]) removeUpload(m.url);
+}
+
+function removeUpload(url) {
+  if (typeof url === 'string' && url.startsWith('/uploads/')) {
+    Promise.resolve(files.remove(path.basename(url))).catch(() => {});
+  }
+}
+
+function runUpload(mw, req, res, next) {
+  mw(req, res, (err) => {
+    if (err) {
+      const mb = Math.floor(uploadLimit / 1048576);
+      const msg = err.code === 'LIMIT_FILE_SIZE' ? `That file is too large (the limit is ${mb} MB).` : err.message;
+      return res.status(400).json({ error: msg });
+    }
+    // The handlers after an upload are async (they store the files): report a storage failure.
+    Promise.resolve(next()).catch((e) => {
+      console.error(e);
+      if (!res.headersSent) res.status(500).json({ error: 'Saving the file failed. Try again.' });
+    });
+  });
+}
+
+// ---------- app ----------
+
+const app = express();
+const json = express.json({ limit: '200kb' });
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+function checkPin(req, res, next) {
+  if (!adminPin) return res.status(503).json({ error: 'No host PIN is set. Set ADMIN_PIN in the site settings.' });
+  const a = Buffer.from(String(req.get('x-admin-pin') || ''));
+  const b = Buffer.from(adminPin);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: "That is not the host's PIN." });
+  next();
+}
+
+// Copying a party from another server (tools/push_to_site.js): files one at a time, then the state.
+app.put('/api/admin/import/file/:name', checkPin, (req, res, next) => express.raw({ type: () => true, limit: uploadLimit })(req, res, next), (req, res, next) => {
+  const name = path.basename(req.params.name);
+  if (!/^[\w.-]+$/.test(name)) return res.status(400).json({ error: 'Bad file name.' });
+  Promise.resolve(files.put(name, req.body, req.get('content-type') || 'application/octet-stream')).then(() => res.json({ ok: true }), next);
+});
+app.put('/api/admin/import/state', checkPin, express.json({ limit: '5mb' }), (req, res) => {
+  const s = req.body;
+  if (!s || s.schema !== SCHEMA || !Array.isArray(s.rounds)) return res.status(400).json({ error: 'That is not party data from this app.' });
+  state = s;
+  changed();
+  res.json({ ok: true });
+});
+
+app.use(json);
+app.get('/api/version', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json({ version: state.version });
+});
+
+app.get('/api/state', (req, res) => res.json(publicState(findPlayer(req.get('x-token')))));
+
+app.post('/api/join', (req, res) => {
+  const name = clean(req.body.name, 30);
+  if (!name) return res.status(400).json({ error: 'Every detective needs a name.' });
+  if (state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ error: 'Another detective already goes by that name. Try a variation.' });
+  }
+  const player = { id: newId(), token: crypto.randomBytes(16).toString('hex'), name, joinedAt: now() };
+  state.players.push(player);
+  changed();
+  res.json({ token: player.token });
+});
+
+app.put('/api/answers/:roundId', (req, res) => {
+  const player = findPlayer(req.get('x-token'));
+  if (!player) return res.status(401).json({ error: 'Please join the case first.' });
+  const r = state.rounds.find((x) => x.id === req.params.roundId);
+  if (!r || !r.released) return res.status(404).json({ error: 'That round is still sealed.' });
+  if (r.questions.every((q) => questionLocked(r, q))) return res.status(423).json({ error: 'The host has closed this round. Answers are final.' });
+
+  const input = req.body.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+  const mine = (state.answers[player.id] ||= {});
+  let any = false;
+  for (const q of r.questions) {
+    if (!(q.id in input) || questionLocked(r, q)) continue;
+    let v = clean(input[q.id], 200);
+    if (q.type === 'choice' && v && !q.options.includes(v)) continue;
+    if (q.type === 'multi') {
+      const picks = new Set(parseList(input[q.id]));
+      const list = q.options.filter((o) => picks.has(o)).slice(0, q.max);
+      v = list.length ? JSON.stringify(list) : '';
+    }
+    if (q.type === 'match') {
+      const src = state.rounds.flatMap((x) => x.questions).find((x) => x.id === q.source);
+      const given = parseMap(input[q.id]);
+      const out = {};
+      for (const o of src ? src.options : []) {
+        const m = clean(given[o], 200);
+        if (m) out[o] = m;
+      }
+      v = Object.keys(out).length ? JSON.stringify(out) : '';
+    }
+    if (v === (mine[q.id]?.value || '')) continue;
+    if (v) mine[q.id] = { value: v, at: now() };
+    else delete mine[q.id];
+    if (state.overrides[player.id]) delete state.overrides[player.id][q.id]; // a new answer needs a new ruling
+    any = true;
+  }
+  if (any) changed();
+  res.json({ ok: true, answers: mine });
+});
+
+// ---------- admin (the host) ----------
+
+const admin = express.Router();
+admin.use(checkPin);
+
+const getRound = (req, res) => {
+  const r = state.rounds.find((x) => x.id === req.params.rid);
+  if (!r) res.status(404).json({ error: 'No such round.' });
+  return r;
+};
+const getTile = (r, req, res) => {
+  const t = r.tiles.find((x) => x.id === req.params.tid);
+  if (!t) res.status(404).json({ error: 'No such exhibit.' });
+  return t;
+};
+
+admin.get('/state', (req, res) => res.json({ ...adminState(), uploadLimit }));
+
+admin.put('/case', (req, res) => {
+  const c = state.caseInfo;
+  if (req.body.department !== undefined) c.department = clean(req.body.department, 120);
+  if (req.body.caseNo !== undefined) c.caseNo = clean(req.body.caseNo, 120);
+  if (req.body.title !== undefined) c.title = clean(req.body.title, 160);
+  if (req.body.intro !== undefined) c.intro = clean(req.body.intro, 8000);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.put('/settings', (req, res) => {
+  if (req.body.leaderboardAfterRound !== undefined) {
+    const n = parseInt(req.body.leaderboardAfterRound, 10);
+    if (Number.isFinite(n)) state.settings.leaderboardAfterRound = Math.max(-1, Math.min(state.rounds.length, n));
+  }
+  if (req.body.scoreClosedOnly !== undefined) state.settings.scoreClosedOnly = !!req.body.scoreClosedOnly;
+  changed();
+  res.json({ ok: true });
+});
+
+admin.put('/rounds/:rid', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const b = req.body;
+  if (b.title !== undefined) r.title = clean(b.title, 160) || r.title;
+  if (b.tagline !== undefined) r.tagline = clean(b.tagline, 300);
+  if (b.locked !== undefined) {
+    const was = r.locked;
+    r.locked = !!b.locked;
+    if (r.locked && !was && r.released) {
+      announce('round', r === state.rounds[state.rounds.length - 1]
+        ? `Round ${roman(r.number)} is closed, and so is the case. All answers are final.`
+        : `Round ${roman(r.number)} is closed. Its answers are final.`);
+    }
+  }
+  if (b.releaseAt !== undefined) {
+    const t = b.releaseAt === null ? null : Number(b.releaseAt);
+    r.releaseAt = t && Number.isFinite(t) ? t : null;
+  }
+  if (b.released !== undefined) {
+    if (b.released) releaseRound(r);
+    else {
+      r.released = false;
+      r.releasedAt = null;
+    }
+  }
+  changed();
+  res.json({ ok: true });
+});
+
+admin.put('/rounds/:rid/tiles/:tid', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const t = getTile(r, req, res);
+  if (!t) return;
+  if (req.body.label !== undefined) t.label = clean(req.body.label, 60);
+  if (req.body.title !== undefined) t.title = clean(req.body.title, 160);
+  if (req.body.text !== undefined) t.text = clean(req.body.text, 6000);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.post('/rounds/:rid/tiles/:tid/media', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const t = getTile(r, req, res);
+  if (!t) return;
+  // One file: an image or a video. Several images: a gallery, shown one after another.
+  runUpload(mediaUpload('file'), req, res, async () => {
+    const list = req.files || [];
+    if (!list.length) return res.status(400).json({ error: 'Choose an image (JPEG, PNG, GIF, WebP) or a video (MP4, WebM, MOV).' });
+    if (list.length > 1 && list.some((f) => f.mimetype.startsWith('video/'))) {
+      return res.status(400).json({ error: 'Several files make a gallery of images; upload a video on its own.' });
+    }
+    const urls = await storeFiles(list);
+    const one = (f, i) => ({ type: f.mimetype.startsWith('video/') ? 'video' : 'image', url: urls[i] });
+    const added = list.map(one);
+    // ?append=1 adds images to the exhibit's gallery (uploads go one file per request).
+    const had = t.media ? (t.media.type === 'gallery' ? t.media.items : [t.media]) : [];
+    if (req.query.append && had.length && added.every((m) => m.type === 'image') && had.every((m) => m.type === 'image')) {
+      t.media = { type: 'gallery', items: [...had, ...added] };
+    } else {
+      removeMedia(t.media);
+      t.media = added.length > 1 ? { type: 'gallery', items: added } : added[0];
+    }
+    changed();
+    res.json({ ok: true, media: t.media });
+  });
+});
+
+admin.delete('/rounds/:rid/tiles/:tid/media', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const t = getTile(r, req, res);
+  if (!t) return;
+  removeMedia(t.media);
+  t.media = null;
+  changed();
+  res.json({ ok: true });
+});
+
+function questionFromBody(b, existingId) {
+  const lines = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n'));
+  return makeQuestion({
+    id: existingId,
+    prompt: b.prompt,
+    options: b.type === 'choice' || b.type === 'multi' ? lines(b.options) : [],
+    answers: lines(b.answers),
+    points: b.points,
+    main: b.main,
+    type: b.type,
+    max: b.max,
+    source: b.source,
+  });
+}
+
+admin.post('/rounds/:rid/questions', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const q = questionFromBody(req.body);
+  if (!q.prompt) return res.status(400).json({ error: 'A question needs wording.' });
+  if ((req.body.type === 'choice' || req.body.type === 'multi') && q.options.length < 2) return res.status(400).json({ error: 'This question needs at least two choices.' });
+  if (req.body.type === 'match' && !q.source) return res.status(400).json({ error: 'Choose the "pick suspects" question this one follows.' });
+  r.questions.push(q);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.put('/rounds/:rid/questions/:qid', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const i = r.questions.findIndex((x) => x.id === req.params.qid);
+  if (i < 0) return res.status(404).json({ error: 'No such question.' });
+  const q = questionFromBody(req.body, r.questions[i].id);
+  if (!q.prompt) return res.status(400).json({ error: 'A question needs wording.' });
+  if ((req.body.type === 'choice' || req.body.type === 'multi') && q.options.length < 2) return res.status(400).json({ error: 'This question needs at least two choices.' });
+  if (req.body.type === 'match' && !q.source) return res.status(400).json({ error: 'Choose the "pick suspects" question this one follows.' });
+  r.questions[i] = q;
+  changed();
+  res.json({ ok: true });
+});
+
+admin.delete('/rounds/:rid/questions/:qid', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  r.questions = r.questions.filter((x) => x.id !== req.params.qid);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.post('/overrides', (req, res) => {
+  const { playerId, questionId, value } = req.body;
+  if (!state.players.some((p) => p.id === playerId)) return res.status(404).json({ error: 'No such guest.' });
+  const o = (state.overrides[playerId] ||= {});
+  if (value === true || value === false) o[questionId] = value;
+  else delete o[questionId];
+  changed();
+  res.json({ ok: true });
+});
+
+admin.post('/announce', (req, res) => {
+  const text = clean(req.body.text, 300);
+  if (!text) return res.status(400).json({ error: 'The wire service needs a message.' });
+  announce('host', text);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.delete('/players/:id', (req, res) => {
+  state.players = state.players.filter((x) => x.id !== req.params.id);
+  delete state.answers[req.params.id];
+  delete state.overrides[req.params.id];
+  changed();
+  res.json({ ok: true });
+});
+
+// Photos tab ("The Usual Suspects"): only the host adds photos.
+admin.post('/photos', (req, res) => {
+  runUpload(photoUpload('photo'), req, res, async () => {
+    const list = req.files || [];
+    if (!list.length) return res.status(400).json({ error: 'Please choose JPEG, PNG, GIF or WebP photos.' });
+    const caption = clean(req.body.caption, 140);
+    for (const url of await storeFiles(list)) state.photos.push({ id: newId(), url, caption, by: 'Host', at: now() });
+    changed();
+    res.json({ ok: true, added: list.length });
+  });
+});
+
+admin.put('/photos/:id', (req, res) => {
+  const photo = state.photos.find((x) => x.id === req.params.id);
+  if (!photo) return res.status(404).json({ error: 'No such photo.' });
+  photo.caption = clean(req.body.caption, 140);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.delete('/photos/:id', (req, res) => {
+  const photo = state.photos.find((x) => x.id === req.params.id);
+  if (!photo) return res.status(404).json({ error: 'No such photo.' });
+  state.photos = state.photos.filter((x) => x !== photo);
+  removeUpload(photo.url);
+  changed();
+  res.json({ ok: true });
+});
+
+app.use('/api/admin', admin);
+
+// Async route errors (storage failures) come back as JSON.
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(err.status || 500).json({ error: err.type === 'entity.too.large' ? 'That is too large.' : 'Something went wrong. Try again.' });
+});
+
+module.exports = { configure, app, seedState, upgradeState, getState, setState, isDirty, clearDirty, applySchedule, nextReleaseAt };

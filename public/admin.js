@@ -329,6 +329,19 @@ document.addEventListener('input', (e) => {
   if (f && e.target.type !== 'file') f.dataset.dirty = '1';
 });
 
+// Shrinks big photos and checks every file against the server's upload limit before sending.
+async function prepareUploads(files, maxSide) {
+  const out = [];
+  for (const f of files) out.push(f.type.startsWith('image/') ? await shrinkImage(f, maxSide) : f);
+  const limit = (A && A.uploadLimit) || Infinity;
+  const big = out.find((f) => f.size > limit);
+  if (big) {
+    const mb = (n) => (n / 1048576).toFixed(1);
+    throw new Error(`${big.name} is ${mb(big.size)} MB; the limit here is ${mb(limit)} MB. Compress it first.`);
+  }
+  return out;
+}
+
 document.addEventListener('change', async (e) => {
   if (e.target.matches('input[data-act="photo-cap"]')) {
     return act(() => adminApi(`/photos/${e.target.dataset.id}`, { method: 'PUT', body: { caption: e.target.value } }), 'Caption saved');
@@ -345,11 +358,17 @@ document.addEventListener('change', async (e) => {
     msg.className = 'feedback small t-msg';
     msg.textContent = files.length > 1 ? `Uploading ${files.length} images as a gallery…` : `Uploading ${file.name}…`;
     try {
-      const fd = new FormData();
-      files.forEach((x) => fd.append('file', x));
-      await uploadWithProgress(`/api/admin/rounds/${f.dataset.rid}/tiles/${f.dataset.tid}/media`, fd, pinHeader(), (p) => {
-        bar.firstElementChild.style.width = `${Math.round(p * 100)}%`;
-      });
+      // One file per request (hosts like Netlify cap a request at a few MB): the first replaces the
+      // exhibit's media, the rest are added to its gallery.
+      const ready = await prepareUploads(files, 2400);
+      for (let i = 0; i < ready.length; i++) {
+        const fd = new FormData();
+        fd.append('file', ready[i]);
+        const url = `/api/admin/rounds/${f.dataset.rid}/tiles/${f.dataset.tid}/media${i ? '?append=1' : ''}`;
+        await uploadWithProgress(url, fd, pinHeader(), (p) => {
+          bar.firstElementChild.style.width = `${Math.round(((i + p) / ready.length) * 100)}%`;
+        });
+      }
       msg.textContent = 'Uploaded.';
       msg.classList.add('ok');
       await refresh();
@@ -420,12 +439,15 @@ document.addEventListener('submit', async (e) => {
     msg.textContent = `Uploading ${files.length} photo${files.length > 1 ? 's' : ''}…`;
     $('photo-btn').disabled = true;
     try {
-      const fd = new FormData();
-      fd.append('caption', $('photo-caption').value);
-      files.forEach((x) => fd.append('photo', x));
-      await uploadWithProgress('/api/admin/photos', fd, pinHeader(), (p) => {
-        bar.firstElementChild.style.width = `${Math.round(p * 100)}%`;
-      });
+      const ready = await prepareUploads(files, 1800);
+      for (let i = 0; i < ready.length; i++) {
+        const fd = new FormData();
+        fd.append('caption', $('photo-caption').value);
+        fd.append('photo', ready[i]);
+        await uploadWithProgress('/api/admin/photos', fd, pinHeader(), (p) => {
+          bar.firstElementChild.style.width = `${Math.round(((i + p) / ready.length) * 100)}%`;
+        });
+      }
       f.reset();
       msg.textContent = 'Uploaded.';
       msg.classList.add('ok');
