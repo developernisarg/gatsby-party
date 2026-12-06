@@ -16,7 +16,7 @@ module.exports = {
       "# Summary of the Incident",
       "At the grandest party of the season, a sealed envelope vanished from the mantelpiece while guests looked on. Or rather, while guests looked at the champagne.",
       "",
-      "The envelope contains one word: Boy, or Girl. Half the room has money on Boy, the other half has money on Girl, and both halves are pretending they don't care.",
+      "The envelope contains one word: Boy, or Girl. Word is that half the room has money on Boy, the other half has money on Girl, and both halves are lying about it.",
       "",
       "# You Are a Detective",
       "Every guest tonight is a detective on this case, including you. There is a bounty for cracking it, and the fastest detective takes it.",
