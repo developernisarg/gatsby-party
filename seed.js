@@ -59,13 +59,25 @@ module.exports = {
     {
       title: 'Persons of Interest',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
-      tiles: ['G', 'H', 'I', 'J', 'K', 'L'].map((x) => blank(`Exhibit ${x}`)),
+      tiles: [
+        blank('Exhibit A'),
+        blank('Exhibit B'),
+        {
+          label: 'Exhibit C',
+          title: 'A Photograph',
+          text: '',
+          media: { type: 'image', url: '/uploads/round2-exhibitc.jpeg', from: 'images/round2-exhibitc.jpeg' },
+        },
+        blank('Exhibit D'),
+        blank('Exhibit E'),
+        blank('Exhibit F'),
+      ],
       questions: [],
     },
     {
       title: 'The Paper Trail',
       tagline: 'Envelopes leave trails. This one left several.',
-      tiles: ['M', 'N', 'O', 'P', 'Q', 'R'].map((x) => blank(`Exhibit ${x}`)),
+      tiles: ['A', 'B', 'C', 'D', 'E', 'F'].map((x) => blank(`Exhibit ${x}`)),
       questions: [
         {
           prompt:
