@@ -1,12 +1,13 @@
-"""Render fake WhatsApp screenshots (someone in the family pestering one of the parents-to-be) for Exhibit D.
-Usage: python tools/make_whatsapp_exhibit.py images"""
+"""Render fake WhatsApp screenshots (someone in the family pestering one of the parents-to-be) for Round I Exhibit D,
+and a friend pestering the mom-to-be (seen on her phone) for Exhibit F.
+Usage: python tools/make_whatsapp_exhibit.py images [d|f]   (default d)"""
 import html, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 OUT = Path(sys.argv[1]).resolve()
 
-# (side, text, time)  side: o = outgoing (host), i = incoming (husband), d = date chip, x = deleted
+# (side, text, time)  side: o = outgoing, i = incoming, d = date chip, x = deleted (outgoing), y = deleted (incoming)
 SHOTS = [
     {
         'clock': '11:41', 'status': 'online',
@@ -51,6 +52,42 @@ SHOTS = [
     },
 ]
 
+# Exhibit F: the friend's texts as they appear on the mom-to-be's phone (friend = incoming).
+SHOTS_F = [
+    {
+        'clock': '2:17', 'status': 'online',
+        'msgs': [
+            ('d', 'Yesterday', ''),
+            ('i', 'Oi, how are ya feeling? How’s the bump?', '2:02 PM'),
+            ('o', 'Tired but good! Thanks for asking 🥰', '2:10 PM'),
+            ('i', 'Amazing. Unrelated, but is it a boy or a girl', '2:10 PM'),
+            ('o', 'Nobody knows yet!', '2:13 PM'),
+            ('i', 'Right right right. Totally.', '2:13 PM'),
+            ('i', 'But hypothetically. If you HAD to guess. Under oath.', '2:14 PM'),
+            ('o', 'Why do you care so much? 😂', '2:16 PM'),
+            ('i', 'I don’t.', '2:16 PM'),
+            ('i', 'I care a normal amount.', '2:16 PM'),
+            ('i', 'For no reason.', '2:17 PM'),
+        ],
+    },
+    {
+        'clock': '7:05', 'status': 'typing…',
+        'msgs': [
+            ('d', 'Today', ''),
+            ('i', 'Ok. I’ll be honest with you.', '1:12 AM'),
+            ('i', 'Actually no I won’t.', '1:12 AM'),
+            ('i', 'Let’s just say certain people are expecting certain results, and I have made certain promises.', '1:13 AM'),
+            ('y', 'This message was deleted', '1:14 AM'),
+            ('i', 'That was a spreadsheet. Ignore the spreadsheet.', '1:14 AM'),
+            ('o', 'WHAT spreadsheet?? WHAT people??', '7:01 AM'),
+            ('i', 'Nothing illegal.', '7:02 AM'),
+            ('i', 'Probably.', '7:02 AM'),
+            ('i', 'If anyone from the Fitzgerald Police Department asks, we never had this conversation.', '7:03 AM'),
+            ('i', 'Delete this chat 🙂', '7:04 AM'),
+        ],
+    },
+]
+
 TICKS = '<svg class="tk" viewBox="0 0 18 11"><path d="M1 6l3 3 6-7M7 8l1.5 1.5 7-8" fill="none" stroke="#53bdeb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 CSS = """
@@ -77,6 +114,7 @@ body{width:390px;height:844px;font-family:-apple-system,"SF Pro Text","Segoe UI"
 .o{align-self:flex-end;background:#d9fdd3}
 .i{align-self:flex-start;background:#fff}
 .x{align-self:flex-end;background:#d9fdd3;color:#667781;font-style:italic}
+.y{align-self:flex-start;background:#fff;color:#667781;font-style:italic}
 .emoji{font-size:34px;line-height:1.1;background:none;box-shadow:none;padding:0}
 .tk{width:17px;height:11px}
 .bar{position:absolute;bottom:0;left:0;right:0;height:83px;background:#f6f6f6;border-top:.5px solid #d1d1d1;display:flex;align-items:flex-start;gap:12px;padding:8px 14px 0}
@@ -97,11 +135,11 @@ def bubble(side, text, time):
     if side == 'd':
         return f'<div class="chip">{t}</div>'
     tick = TICKS if side == 'o' else ''
-    if side == 'x':
+    if side in 'xy':
         t = '\U0001F6AB ' + t
     emoji = ' emoji' if side == 'o' and len(text) <= 2 else ''
     meta = f'<span class="t">{time}{tick}</span>'
-    return f'<div class="b {side if side != "x" else "x"}{emoji}">{t}{meta}</div>'
+    return f'<div class="b {side}{emoji}">{t}{meta}</div>'
 
 
 def page(shot):
@@ -117,12 +155,15 @@ def page(shot):
 </body></html>"""
 
 
+WHICH = sys.argv[2].lower() if len(sys.argv) > 2 else 'd'
+SHOTS = SHOTS_F if WHICH == 'f' else SHOTS
+
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome')
     pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=3)
     for n, shot in enumerate(SHOTS, 1):
         pg.set_content(page(shot))
         pg.wait_for_timeout(300)
-        pg.screenshot(path=str(OUT / f'exhibit-d-whatsapp-{n}.png'))
+        pg.screenshot(path=str(OUT / f'exhibit-{WHICH}-whatsapp-{n}.png'))
     b.close()
 print('done')

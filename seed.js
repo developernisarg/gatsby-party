@@ -63,7 +63,15 @@ module.exports = {
             items: ['boy', 'girl'].map((s) => ({ type: 'image', url: `/uploads/tshirt-${s}.png`, from: `images/tshirt-${s}.png` })),
           },
         },
-        blank('Exhibit F'),
+        {
+          label: 'Exhibit F',
+          title: 'Suspicious Texts',
+          text: '',
+          media: {
+            type: 'gallery',
+            items: [1, 2].map((n) => ({ type: 'image', url: `/uploads/exhibit-f-whatsapp-${n}.png`, from: `images/exhibit-f-whatsapp-${n}.png` })),
+          },
+        },
       ],
       questions: [],
     },
