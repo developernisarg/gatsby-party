@@ -41,7 +41,7 @@ module.exports = {
       "",
       "Keep an eye out for **bonus questions** along the way. Every point counts, and a clever detective can still climb the leaderboard!",
       "",
-      "The detective with the highest total score claims the Grand Prize. In case of a tie, the earliest correct final submission wins.",
+      "The detective with the highest total score claims the Grand Prize.",
       "",
       "**One hour. One mystery. One winner.**",
       "",
