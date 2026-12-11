@@ -179,7 +179,7 @@ module.exports = {
       title: 'The Truth Unmasked',
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
-        // B, C, E and F wait for their files: upload them on the host's desk when they arrive.
+        // B, C and E wait for their files: upload them on the host's desk when they arrive.
         {
           label: 'Exhibit A',
           title: 'Caught Peeking by Torchlight',
@@ -203,8 +203,8 @@ module.exports = {
           label: 'Exhibit D',
           title: 'Red-Handed, Old Sport',
           text: 'Caught in the act! Someone small is squirreling something away where nobody would think to look.',
-          // images/round2-exhibitc.jpeg made 2400 px wide for phones.
-          media: { type: 'image', url: '/uploads/round3-exhibitd.jpeg', from: 'images/round3-exhibitd.jpeg' },
+          // images/round2-exhibitc.jpeg with the envelope wiped clean and a golden heart added, 2400 px wide.
+          media: { type: 'image', url: '/uploads/round3-exhibitd-heart.jpeg', from: 'images/round3-exhibitd-heart.jpeg' },
         },
         {
           label: 'Exhibit E',
@@ -215,6 +215,8 @@ module.exports = {
           label: 'Exhibit F',
           title: 'The Envelope, at Long Last',
           text: 'Not every secret lives on a screen, darling. Some are tucked away in plain sight.',
+          // A close-up of the same envelope as Exhibit D.
+          media: { type: 'image', url: '/uploads/round3-envelope.jpeg', from: 'images/round3-envelope.jpeg' },
         },
       ],
       questions: [

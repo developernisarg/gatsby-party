@@ -228,7 +228,7 @@ views.statement = {
     <div class="page-head">
       <div class="numeral">Detective's Notebook</div>
       <h1>Your Answers</h1>
-      <p>Answer the questions, then tap <b>Submit</b>. Change your mind as often as you like until the host closes the case. The highest total score wins; a tie goes to the earliest correct final submission. Nobody will tell you whether you're right until the big reveal.</p>
+      <p>Answer the questions, then tap <b>Submit</b>. Change your mind as often as you like until the host closes the case. The highest total score wins. Nobody will tell you whether you're right until the big reveal.</p>
     </div>
     <div id="st-rounds"></div>`,
 
