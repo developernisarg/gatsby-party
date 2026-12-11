@@ -163,12 +163,43 @@ module.exports = {
       title: 'The Truth Unmasked',
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
-        blank('Exhibit A'),
-        blank('Exhibit B'),
-        blank('Exhibit C'),
-        blank('Exhibit D'),
-        blank('Exhibit E'),
-        blank('Exhibit F'),
+        // B, C, E and F wait for their files: upload them on the host's desk when they arrive.
+        {
+          label: 'Exhibit A',
+          title: 'Caught Peeking by Torchlight',
+          text: "Somebody couldn't wait and held the secret up to the light. First just a hand, darling... and then a face!",
+          media: {
+            type: 'gallery',
+            items: [2, 1].map((n) => ({ type: 'image', url: `/uploads/gargi_${n}.jpeg`, from: `images/gargi_${n}.jpeg` })),
+          },
+        },
+        {
+          label: 'Exhibit B',
+          title: 'The Husband\'s Many Faces',
+          text: 'Shock, delight, bewilderment: the husband has worn them all tonight. Which one is the real McCoy, old sport?',
+        },
+        {
+          label: 'Exhibit C',
+          title: 'A Magician Waits in the Wings',
+          text: 'A dapper little magician in his finest cape, with one last trick up his sleeve. Abracadabra, darling!',
+        },
+        {
+          label: 'Exhibit D',
+          title: 'Red-Handed, Old Sport',
+          text: 'Caught in the act! Someone small is squirreling something away where nobody would think to look.',
+          // images/round2-exhibitc.jpeg made 2400 px wide for phones.
+          media: { type: 'image', url: '/uploads/round3-exhibitd.jpeg', from: 'images/round3-exhibitd.jpeg' },
+        },
+        {
+          label: 'Exhibit E',
+          title: 'The Voice on the Phonograph, Unmasked',
+          text: 'Remember those whispers on the phonograph? The voice finally has a face, and my, my, what a face it is.',
+        },
+        {
+          label: 'Exhibit F',
+          title: 'The Envelope, at Long Last',
+          text: "The one everybody's been whispering about all evening. Steady now, darling: the moment of truth is nigh.",
+        },
       ],
       questions: [
         {
