@@ -56,47 +56,32 @@ module.exports = {
       tiles: [
         {
           label: 'Exhibit A',
-          title: 'A Photograph, Strictly Hush-Hush',
-          text: '',
+          title: 'A Receipt, Strictly Hush-Hush',
+          text: 'Who goes shopping for the baby before the envelope has even been opened, darling?',
           media: { type: 'image', url: '/uploads/round1-receipt-boy.jpeg', from: 'images/round1-receipt-boy.jpeg' },
         },
         {
           label: 'Exhibit B',
-          title: 'Reactions of the Swells: A Collage',
-          text: '',
-          media: {
-            type: 'gallery',
-            items: [1, 2].map((n) => ({ type: 'image', url: `/uploads/round1-exhibitb-${n}.jpg`, from: `images/round1-exhibitb-${n}.jpg` })),
-          },
+          title: 'Blackmail by Wire',
+          text: 'Somebody is awfully curious about boy or girl. "A normal amount," my foot, old sport.',
+          media: { type: 'image', url: '/uploads/exhibit-f-whatsapp-1.png', from: 'images/exhibit-f-whatsapp-1.png' },
         },
         {
           label: 'Exhibit C',
-          title: 'A Drawing Fit for the Ritz',
-          text: '',
-          media: { type: 'image', url: '/uploads/laptop-bag.jpeg', from: 'images/laptop-bag.jpeg' },
+          title: 'Out of the Mouths of Babes',
+          text: 'The little ones hear everything at these parties, and they simply cannot keep a secret.',
+          media: { type: 'video', url: '/uploads/round3-exhibitc.mp4', from: 'images/round3-exhibitc.mp4' },
         },
+        // D and E wait for their files: upload them on the host's desk when they arrive.
         {
           label: 'Exhibit D',
-          title: 'Urgent Wires, Old Sport',
-          text: '',
-          media: {
-            type: 'gallery',
-            items: [1, 2, 3].map((n) => ({ type: 'image', url: `/uploads/exhibit-d-whatsapp-${n}.png`, from: `images/exhibit-d-whatsapp-${n}.png` })),
-          },
+          title: 'Caught in the Cutting Room',
+          text: 'Somebody was seen splicing the big reveal reel after hours. Whatever were they cutting, darling?',
         },
         {
           label: 'Exhibit E',
-          title: 'Two Such Beautiful Shirts',
-          text: '',
-          media: {
-            type: 'gallery',
-            items: ['boy', 'girl'].map((s) => ({ type: 'image', url: `/uploads/tshirt-${s}.png`, from: `images/tshirt-${s}.png` })),
-          },
-        },
-        {
-          label: 'Exhibit F',
-          title: 'Suspicious Wires on the Q.T.',
-          text: '',
+          title: 'A Phonograph Recording, Most Indiscreet',
+          text: "Somebody's whispers were caught on the phonograph. Lean in close, and mind who's listening.",
         },
       ],
       // The two main questions open with Round I and stay open until the last round closes.
@@ -169,12 +154,7 @@ module.exports = {
       tiles: [
         blank('Exhibit A'),
         blank('Exhibit B'),
-        {
-          label: 'Exhibit C',
-          title: 'A Picture Show, Most Scandalous',
-          text: '',
-          media: { type: 'video', url: '/uploads/round3-exhibitc.mp4', from: 'images/round3-exhibitc.mp4' },
-        },
+        blank('Exhibit C'),
         blank('Exhibit D'),
         blank('Exhibit E'),
         blank('Exhibit F'),

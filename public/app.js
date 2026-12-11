@@ -1,5 +1,5 @@
 // Guest page: a small hash-routed app.
-//   #/            case file + rounds        #/round/N       the six exhibits of round N
+//   #/            case file + rounds        #/round/N       the exhibits of round N
 //   #/statement   answers for every round    #/standings     live leaderboard
 //   #/photos      photo wall
 
