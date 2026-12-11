@@ -320,6 +320,28 @@ function updateChosen(form, qid) {
   if (el) el.textContent = form.querySelector(`input[data-one="${qid}"]:checked`)?.value || 'Choose one';
 }
 
+// Picking who has the envelope copies the motive the detective gave that suspect in the
+// "match each suspect to a motive" bonus question into the main motive box, unless the box
+// holds a motive of their own (anything that isn't one of their bonus motives).
+function copyMotive(form, g, qid, who) {
+  const q = g?.questions.find((x) => x.id === qid);
+  const target = q?.main && g.questions.find((x) => x.main && x.type === 'text');
+  const box = target && form.elements[target.id];
+  if (!box || box.disabled) return;
+  const motives = {};
+  for (const r of S.rounds) {
+    for (const m of r.questions || []) if (m.type === 'match') Object.assign(motives, jsonMap(S.myAnswers[m.id]?.value || ''));
+  }
+  // What is typed on the page wins over what was submitted.
+  document.querySelectorAll('input[data-match]').forEach((x) => {
+    if (x.value.trim()) motives[x.dataset.who] = x.value.trim();
+    else delete motives[x.dataset.who];
+  });
+  const mine = box.value.trim();
+  if (mine && !Object.values(motives).includes(mine)) return;
+  box.value = motives[who] || '';
+}
+
 // One motive box per suspect picked in the source question (live, before submitting too).
 function renderMatch(form, q, values) {
   const box = form.querySelector(`[data-matchbox="${q.id}"]`);
@@ -536,6 +558,7 @@ $('view').addEventListener('input', (e) => {
   if (e.target.dataset.one) {
     updateChosen(form, e.target.dataset.one);
     e.target.closest('details').open = false;
+    copyMotive(form, g, e.target.dataset.one, e.target.value);
   }
   form.dataset.dirty = '1';
   updateFiledLabel(form, g);
