@@ -198,7 +198,7 @@ module.exports = {
         {
           label: 'Exhibit F',
           title: 'The Envelope, at Long Last',
-          text: "The one everybody's been whispering about all evening. Steady now, darling: the moment of truth is nigh.",
+          text: 'Not every secret lives on a screen, darling. Some are tucked away in plain sight.',
         },
       ],
       questions: [
