@@ -56,13 +56,13 @@ module.exports = {
       tiles: [
         {
           label: 'Exhibit A',
-          title: 'A Photograph',
+          title: 'A Photograph, Strictly Hush-Hush',
           text: '',
           media: { type: 'image', url: '/uploads/round1-receipt.jpeg', from: 'images/round1-receipt.jpeg' },
         },
         {
           label: 'Exhibit B',
-          title: 'Reaction Collage',
+          title: 'Reactions of the Swells: A Collage',
           text: '',
           media: {
             type: 'gallery',
@@ -71,13 +71,13 @@ module.exports = {
         },
         {
           label: 'Exhibit C',
-          title: 'A Drawing',
+          title: 'A Drawing Fit for the Ritz',
           text: '',
           media: { type: 'image', url: '/uploads/laptop-bag.jpeg', from: 'images/laptop-bag.jpeg' },
         },
         {
           label: 'Exhibit D',
-          title: 'Urgent Texts',
+          title: 'Urgent Wires, Old Sport',
           text: '',
           media: {
             type: 'gallery',
@@ -86,7 +86,7 @@ module.exports = {
         },
         {
           label: 'Exhibit E',
-          title: 'Two T-Shirts',
+          title: 'Two Such Beautiful Shirts',
           text: '',
           media: {
             type: 'gallery',
@@ -95,7 +95,7 @@ module.exports = {
         },
         {
           label: 'Exhibit F',
-          title: 'Suspicious Texts',
+          title: 'Suspicious Wires on the Q.T.',
           text: '',
         },
       ],
@@ -112,7 +112,7 @@ module.exports = {
       tiles: [
         {
           label: 'Exhibit A',
-          title: 'Three Photographs',
+          title: 'Three Photographs from West Egg',
           text: '',
           media: {
             type: 'gallery',
@@ -122,19 +122,19 @@ module.exports = {
         blank('Exhibit B'),
         {
           label: 'Exhibit C',
-          title: 'A Photograph',
+          title: 'A Photograph by the Green Light',
           text: '',
           media: { type: 'image', url: '/uploads/round2-exhibitc.jpeg', from: 'images/round2-exhibitc.jpeg' },
         },
         {
           label: 'Exhibit D',
-          title: 'A Voicemail',
+          title: 'A Voicemail on the Party Line',
           text: '',
           media: { type: 'video', url: '/uploads/round2-exhibitd.mp4', from: 'images/round2-exhibitd.mp4' },
         },
         {
           label: 'Exhibit E',
-          title: 'A Film',
+          title: 'A Talkie, Hot off the Reel',
           text: '',
           // images/sujit-boyorgirl.mp4, side bars cropped and compressed for phones (21 MB -> 3 MB).
           media: { type: 'video', url: '/uploads/round2-exhibite.mp4', from: 'images/round2-exhibite.mp4' },
@@ -171,7 +171,7 @@ module.exports = {
         blank('Exhibit B'),
         {
           label: 'Exhibit C',
-          title: 'A Film',
+          title: 'A Picture Show, Most Scandalous',
           text: '',
           media: { type: 'video', url: '/uploads/round3-exhibitc.mp4', from: 'images/round3-exhibitc.mp4' },
         },
