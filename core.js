@@ -74,8 +74,8 @@ function seedState() {
   };
 }
 
-// Question types: text, choice (one of the options), multi (pick up to `max` of the options),
-// match (a motive for each option picked in the multi question `source`).
+// Question types: text, choice (one of the options), multi (pick up to `max` of the options; no
+// `max` means any number), match (a motive for each option picked in the multi question `source`).
 function makeQuestion(q) {
   const options = (q.options || []).map((o) => clean(o, 120)).filter(Boolean);
   const type = q.type === 'multi' && options.length ? 'multi' : q.type === 'match' && q.source ? 'match' : options.length ? 'choice' : 'text';
@@ -84,7 +84,7 @@ function makeQuestion(q) {
     prompt: clean(q.prompt, 1000),
     type,
     options: type === 'match' ? [] : options,
-    max: type === 'multi' ? Math.max(1, Math.min(50, parseInt(q.max, 10) || 10)) : undefined,
+    max: type === 'multi' ? Math.max(1, Math.min(options.length, parseInt(q.max, 10) || options.length)) : undefined,
     source: type === 'match' ? clean(q.source, 40) : undefined,
     answers: (q.answers || []).map((a) => clean(a, 200)).filter(Boolean),
     points: Math.max(0, Math.min(1000, parseInt(q.points, 10) || 0)),

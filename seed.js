@@ -7,6 +7,23 @@
 
 const blank = (label) => ({ label, title: '', text: '' });
 
+// The choices for "WHO HAS THE ENVELOPE?" (pick one) and the Round II "WHO'S WHO?" (pick any).
+const SUSPECTS = [
+  'Nisha (Friend)',
+  'Gargi (Friend)',
+  "Aryan (Friend's kid)",
+  'Nivin (Nephew)',
+  'Aarush (Nephew)',
+  'Sujit (Uncle)',
+  'Nisarg (Father to be)',
+  'Kshitij (Uncle)',
+  'Selvi (Aunt)',
+  'Priya (Aunt)',
+  'Mauli (Mother to be)',
+  'Sumil (Friend)',
+  'Rachit (Friend)',
+];
+
 module.exports = {
   caseInfo: {
     department: 'The San Diego Detective Club',
@@ -87,7 +104,7 @@ module.exports = {
       // The two main questions open with Round I and stay open until the last round closes.
       // Their answers are settled at the reveal (edit them on the host's desk).
       questions: [
-        { prompt: 'WHO HAS THE ENVELOPE?', answers: [], points: 50, main: true },
+        { prompt: 'WHO HAS THE ENVELOPE?', options: SUSPECTS, answers: [], points: 50, main: true },
         { prompt: 'WHAT WAS THEIR MOTIVE?', answers: [], points: 50, main: true },
       ],
     },
@@ -137,15 +154,14 @@ module.exports = {
           media: { type: 'image', url: '/uploads/hihu_scrolling_blurred.jpg', from: 'images/hihu_scrolling_blurred.jpg' },
         },
       ],
-      // Bonus questions: pick the suspects (up to 10), then a motive for each one picked.
-      // The suspect list is a starting point; edit the choices and settle the answers on the host's desk.
+      // Bonus questions: pick the suspects (any number), then a motive for each one picked.
+      // Settle the answers on the host's desk.
       questions: [
         {
           id: 'whos-who',
           prompt: "Bonus Question 1 · WHO'S WHO? Identify all the suspects.",
           type: 'multi',
-          options: ['Friend 1', 'Friend 2', 'Host', 'Nephew', 'Husband', 'Uncle'],
-          max: 10,
+          options: SUSPECTS,
           answers: [],
           points: 5,
         },

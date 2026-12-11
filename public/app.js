@@ -281,6 +281,8 @@ function readForm(form, g) {
       const m = {};
       form.querySelectorAll(`input[data-match="${q.id}"]`).forEach((x) => { if (x.value.trim()) m[x.dataset.who] = x.value; });
       out[q.id] = Object.keys(m).length ? JSON.stringify(m) : '';
+    } else if (q.type === 'choice') {
+      out[q.id] = form.querySelector(`input[data-one="${q.id}"]:checked`)?.value || '';
     } else if (form.elements[q.id]) {
       out[q.id] = form.elements[q.id].value;
     }
@@ -296,6 +298,9 @@ function fillForm(form, g, values) {
       const picks = new Set(jsonList(v));
       form.querySelectorAll(`input[data-multi="${q.id}"]`).forEach((x) => { x.checked = picks.has(x.value); });
       updateMultiCount(form, q);
+    } else if (q.type === 'choice') {
+      form.querySelectorAll(`input[data-one="${q.id}"]`).forEach((x) => { x.checked = x.value === v; });
+      updateChosen(form, q.id);
     } else if (q.type !== 'match' && form.elements[q.id]) {
       form.elements[q.id].value = v;
     }
@@ -306,7 +311,13 @@ function fillForm(form, g, values) {
 function updateMultiCount(form, q) {
   const n = form.querySelectorAll(`input[data-multi="${q.id}"]:checked`).length;
   const el = form.querySelector(`[data-count="${q.id}"]`);
-  if (el) el.textContent = n ? `${n} picked` : 'none picked';
+  if (el) el.textContent = n ? ` · ${n} picked` : '';
+}
+
+// A one-answer dropdown shows the answer picked.
+function updateChosen(form, qid) {
+  const el = form.querySelector(`[data-chosen="${qid}"]`);
+  if (el) el.textContent = form.querySelector(`input[data-one="${qid}"]:checked`)?.value || 'Choose one';
 }
 
 // One motive box per suspect picked in the source question (live, before submitting too).
@@ -333,16 +344,16 @@ function statementForm(g) {
   const field = (q) =>
     q.type === 'multi'
       ? `<details class="multi">
-           <summary>Choose up to ${q.max} · <span data-count="${q.id}">none picked</span></summary>
+           <summary>Select the suspects<span data-count="${q.id}"></span></summary>
            <div class="opts">${q.options.map((o) => `<label><input type="checkbox" data-multi="${q.id}" data-max="${q.max}" value="${esc(o)}" ${dis}> ${esc(o)}</label>`).join('')}</div>
          </details>`
     : q.type === 'match'
       ? `<div class="matchbox" data-matchbox="${q.id}" data-locked="${g.locked ? 1 : 0}"></div>`
     : q.type === 'choice'
-      ? `<select name="${q.id}" ${g.locked ? 'disabled' : ''}>
-           <option value="">Choose one…</option>
-           ${q.options.map((o) => `<option>${esc(o)}</option>`).join('')}
-         </select>`
+      ? `<details class="multi">
+           <summary data-chosen="${q.id}">Choose one</summary>
+           <div class="opts">${q.options.map((o) => `<label><input type="radio" name="one-${q.id}" data-one="${q.id}" value="${esc(o)}" ${dis}> ${esc(o)}</label>`).join('')}</div>
+         </details>`
       : `<input name="${q.id}" maxlength="200" autocomplete="off" placeholder="Your answer" ${g.locked ? 'disabled' : ''}>`;
   const title = g.main ? 'The Two Big Questions' : `Round ${roman(g.round.number)} · Bonus Questions`;
   return `
@@ -521,6 +532,10 @@ $('view').addEventListener('input', (e) => {
     const q = g?.questions.find((x) => x.id === qid);
     if (q) updateMultiCount(form, q);
     for (const m of g?.questions || []) if (m.type === 'match' && m.source === qid) renderMatch(form, m);
+  }
+  if (e.target.dataset.one) {
+    updateChosen(form, e.target.dataset.one);
+    e.target.closest('details').open = false;
   }
   form.dataset.dirty = '1';
   updateFiledLabel(form, g);
