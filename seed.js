@@ -215,8 +215,8 @@ module.exports = {
           label: 'Exhibit F',
           title: 'The Envelope, at Long Last',
           text: 'Not every secret lives on a screen, darling. Some are tucked away in plain sight.',
-          // A close-up of the same envelope as Exhibit D.
-          media: { type: 'image', url: '/uploads/round3-envelope.jpeg', from: 'images/round3-envelope.jpeg' },
+          // The same envelope as Exhibit D (plain, golden heart in the bottom-left corner) lying on a table.
+          media: { type: 'image', url: '/uploads/round3-envelope-table.jpeg', from: 'images/round3-envelope-table.jpeg' },
         },
       ],
       questions: [
