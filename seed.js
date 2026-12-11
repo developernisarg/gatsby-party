@@ -126,6 +126,12 @@ module.exports = {
           title: 'Wires Most Compromising',
           text: 'Somebody has the husband over a barrel, and these wires are positively dripping with threats.',
         },
+        {
+          label: 'Exhibit F',
+          title: 'A Gentleman Glued to His Telephone',
+          text: "Our dear uncle hasn't looked up from that glowing gadget all evening. The society pages, or something far juicier, old sport?",
+          media: { type: 'image', url: '/uploads/hihu_scrolling_editted.jpg', from: 'images/hihu_scrolling_editted.jpg' },
+        },
       ],
       // Bonus questions: pick the suspects (up to 10), then a motive for each one picked.
       // The suspect list is a starting point; edit the choices and settle the answers on the host's desk.
