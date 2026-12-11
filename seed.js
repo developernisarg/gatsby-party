@@ -89,12 +89,13 @@ module.exports = {
           text: 'The little ones hear everything at these parties, and they simply cannot keep a secret.',
           media: { type: 'video', url: '/uploads/round3-exhibitc.mp4', from: 'images/round3-exhibitc.mp4' },
         },
-        // D and E wait for their files: upload them on the host's desk when they arrive.
         {
           label: 'Exhibit D',
           title: 'Caught in the Cutting Room',
           text: 'Somebody was seen splicing the big reveal reel after hours. Whatever were they cutting, darling?',
+          media: { type: 'video', url: '/uploads/gender_edit.mp4', from: 'images/gender_edit.mp4' },
         },
+        // E waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit E',
           title: 'A Phonograph Recording, Most Indiscreet',
