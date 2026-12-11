@@ -80,7 +80,7 @@ module.exports = {
         {
           label: 'Exhibit B',
           title: 'Blackmail by Wire',
-          text: 'Somebody is awfully curious about boy or girl. "A normal amount," my foot, old sport.',
+          text: 'Somebody is awfully curious about boy or girl. "A normal amount," my foot.',
           media: { type: 'image', url: '/uploads/exhibit-f-whatsapp-1.png', from: 'images/exhibit-f-whatsapp-1.png' },
         },
         {
@@ -151,7 +151,7 @@ module.exports = {
         {
           label: 'Exhibit F',
           title: 'A Gentleman Glued to His Telephone',
-          text: "Our dear uncle hasn't looked up from that glowing gadget all evening. The society pages, or something far juicier, old sport?",
+          text: "Our dear uncle hasn't looked up from that glowing gadget all evening. The society pages, or something far juicier?",
           media: { type: 'image', url: '/uploads/hihu_scrolling_blurred.jpg', from: 'images/hihu_scrolling_blurred.jpg' },
         },
       ],
@@ -193,7 +193,7 @@ module.exports = {
         {
           label: 'Exhibit B',
           title: 'The Husband\'s Many Faces',
-          text: 'Shock, delight, bewilderment: the husband has worn them all tonight. Which one is the real McCoy, old sport?',
+          text: 'Shock, delight, bewilderment: the husband has worn them all tonight. Which one is the real McCoy?',
         },
         {
           label: 'Exhibit C',
