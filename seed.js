@@ -95,36 +95,37 @@ module.exports = {
       title: 'Secrets & Scandals',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
       tiles: [
+        // A, D and E wait for their files: upload them on the host's desk when they arrive.
         {
           label: 'Exhibit A',
-          title: 'Three Photographs from West Egg',
-          text: '',
+          title: 'The Man Behind the Reel',
+          text: "Guess who's been burning the midnight oil over the big reveal reel? Why, the husband himself, and he won't let a soul peek.",
+        },
+        {
+          label: 'Exhibit B',
+          title: 'A Sketch by a Small Hand',
+          text: "Drawn by a very small artist with a very big secret. Look closely at what's tucked inside, darling.",
+          media: { type: 'image', url: '/uploads/laptop-bag.jpeg', from: 'images/laptop-bag.jpeg' },
+        },
+        {
+          label: 'Exhibit C',
+          title: 'A Swell Little Suit',
+          text: 'One of our dearest friends, caught cooing over a teeny tuxedo. Shopping for somebody, are we?',
           media: {
             type: 'gallery',
             items: [1, 2, 3].map((n) => ({ type: 'image', url: `/uploads/round2-exhA-${n}.jpeg`, from: `images/round2-exhA-${n}.jpeg` })),
           },
         },
-        blank('Exhibit B'),
-        {
-          label: 'Exhibit C',
-          title: 'A Photograph by the Green Light',
-          text: '',
-          media: { type: 'image', url: '/uploads/round2-exhibitc.jpeg', from: 'images/round2-exhibitc.jpeg' },
-        },
         {
           label: 'Exhibit D',
-          title: 'A Voicemail on the Party Line',
-          text: '',
-          media: { type: 'video', url: '/uploads/round2-exhibitd.mp4', from: 'images/round2-exhibitd.mp4' },
+          title: 'An Envelope, Eyed Most Hungrily',
+          text: 'A certain friend was spotted giving an envelope a long, longing look. Curiosity killed the cat, darling.',
         },
         {
           label: 'Exhibit E',
-          title: 'A Talkie, Hot off the Reel',
-          text: '',
-          // images/sujit-boyorgirl.mp4, side bars cropped and compressed for phones (21 MB -> 3 MB).
-          media: { type: 'video', url: '/uploads/round2-exhibite.mp4', from: 'images/round2-exhibite.mp4' },
+          title: 'Wires Most Compromising',
+          text: 'Somebody has the husband over a barrel, and these wires are positively dripping with threats.',
         },
-        blank('Exhibit F'),
       ],
       // Bonus questions: pick the suspects (up to 10), then a motive for each one picked.
       // The suspect list is a starting point; edit the choices and settle the answers on the host's desk.
