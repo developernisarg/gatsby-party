@@ -134,7 +134,7 @@ module.exports = {
           label: 'Exhibit F',
           title: 'A Gentleman Glued to His Telephone',
           text: "Our dear uncle hasn't looked up from that glowing gadget all evening. The society pages, or something far juicier, old sport?",
-          media: { type: 'image', url: '/uploads/hihu_scrolling_editted.jpg', from: 'images/hihu_scrolling_editted.jpg' },
+          media: { type: 'image', url: '/uploads/hihu_scrolling_blurred.jpg', from: 'images/hihu_scrolling_blurred.jpg' },
         },
       ],
       // Bonus questions: pick the suspects (up to 10), then a motive for each one picked.
