@@ -58,7 +58,7 @@ module.exports = {
           label: 'Exhibit A',
           title: 'A Photograph, Strictly Hush-Hush',
           text: '',
-          media: { type: 'image', url: '/uploads/round1-receipt.jpeg', from: 'images/round1-receipt.jpeg' },
+          media: { type: 'image', url: '/uploads/round1-receipt-boy.jpeg', from: 'images/round1-receipt-boy.jpeg' },
         },
         {
           label: 'Exhibit B',
