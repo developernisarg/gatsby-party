@@ -95,7 +95,7 @@ module.exports = {
       title: 'Secrets & Scandals',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
       tiles: [
-        // A, D and E wait for their files: upload them on the host's desk when they arrive.
+        // A and E wait for their files: upload them on the host's desk when they arrive.
         {
           label: 'Exhibit A',
           title: 'The Man Behind the Reel',
@@ -119,7 +119,11 @@ module.exports = {
         {
           label: 'Exhibit D',
           title: 'An Envelope, Eyed Most Hungrily',
-          text: 'A certain friend was spotted giving an envelope a long, longing look. Curiosity killed the cat, darling.',
+          text: 'A certain little friend was spotted toting an envelope all over the house. Curiosity killed the cat, darling.',
+          media: {
+            type: 'gallery',
+            items: [1, 2, 3, 4].map((n) => ({ type: 'image', url: `/uploads/Aryan_envelope_${n}.jpeg`, from: `images/Aryan_envelope_${n}.jpeg` })),
+          },
         },
         {
           label: 'Exhibit E',
