@@ -97,10 +97,6 @@ module.exports = {
           label: 'Exhibit F',
           title: 'Suspicious Texts',
           text: '',
-          media: {
-            type: 'gallery',
-            items: [1, 2].map((n) => ({ type: 'image', url: `/uploads/exhibit-f-whatsapp-${n}.png`, from: `images/exhibit-f-whatsapp-${n}.png` })),
-          },
         },
       ],
       // The two main questions open with Round I and stay open until the last round closes.
