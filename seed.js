@@ -189,20 +189,20 @@ module.exports = {
       questionsTitle: 'The Final Guess', // its card on the Answers page
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
-        // B waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit A',
           title: 'Caught Peeking by Torchlight',
           text: "Somebody couldn't wait and held the secret up to the light. First just a hand... and then a face!",
           media: {
             type: 'gallery',
-            items: [2, 1].map((n) => ({ type: 'image', url: `/uploads/gargi_${n}.jpeg`, from: `images/gargi_${n}.jpeg` })),
+            items: ['gargi_2.jpeg', 'Gargi_3.jpeg'].map((f) => ({ type: 'image', url: `/uploads/${f}`, from: `images/${f}` })),
           },
         },
         {
           label: 'Exhibit B',
           title: 'A Magician Waits in the Wings',
           text: 'A dapper little magician in his finest cape, with one last trick up his sleeve. Abracadabra, darling!',
+          media: { type: 'video', url: '/uploads/NivinTheMagician.mp4', from: 'images/NivinTheMagician.mp4' },
         },
         {
           label: 'Exhibit C',
