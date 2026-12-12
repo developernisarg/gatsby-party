@@ -189,7 +189,7 @@ module.exports = {
       questionsTitle: 'The Final Guess', // its card on the Answers page
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
-        // B and C wait for their files: upload them on the host's desk when they arrive.
+        // C waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit A',
           title: 'Caught Peeking by Torchlight',
@@ -203,6 +203,8 @@ module.exports = {
           label: 'Exhibit B',
           title: 'The Father-to-Be\'s Many Faces',
           text: 'Shock, delight, bewilderment: the father-to-be has worn them all tonight. Which one is the real McCoy?',
+          // Photo-booth strip of images/father-to-be-expressions1-3.jpeg, made by tools/make_many_faces.py images.
+          media: { type: 'image', url: '/uploads/round3-exhibitb-faces.jpg', from: 'images/round3-exhibitb-faces.jpg' },
         },
         {
           label: 'Exhibit C',
