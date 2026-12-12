@@ -27,20 +27,21 @@ const envKey = (suffix) => Object.keys(process.env).find((k) => (k === suffix ||
 const redisUrlKey = envKey('UPSTASH_REDIS_REST_URL') || envKey('KV_REST_API_URL');
 const redisTokenKey = redisUrlKey && redisUrlKey.replace(/_URL$/, '_TOKEN');
 const blobTokenKey = envKey('BLOB_READ_WRITE_TOKEN');
+const blobStoreKey = envKey('BLOB_STORE_ID'); // newer Blob stores: no token, the function signs in with Vercel's OIDC
+const storeSettings = () => Object.keys(process.env).filter((k) => /REDIS|KV_|BLOB|UPSTASH/i.test(k)).sort().join(', ') || 'none';
 
 // What is missing, in words for the host (names of settings only, never their values).
 const SETUP = {
   redis: !redisUrlKey || !process.env[redisTokenKey]
-    ? 'Setup: this Vercel project has no Upstash for Redis database connected. In the project: Storage > Upstash for Redis > Connect (keep the suggested prefix), then Deployments > Redeploy.'
+    ? `Setup: this Vercel project has no Upstash for Redis database connected. In the project: Storage > Upstash for Redis > Connect (keep the suggested prefix), then Deployments > Redeploy. (Store settings this deployment has: ${storeSettings()}.)`
     : null,
-  blob: !blobTokenKey
-    ? 'Setup: this Vercel project has no Blob store connected, so files cannot be saved. In the project: Storage > Blob > Connect, then Deployments > Redeploy.'
+  blob: !blobTokenKey && !blobStoreKey
+    ? `Setup: this Vercel project has no Blob store connected, so files cannot be saved. In the project: Storage > Blob > Connect, then Deployments > Redeploy. (Store settings this deployment has: ${storeSettings()}.)`
     : null,
 };
 const setupError = (msg) => Object.assign(new Error(msg), { setup: true });
 if (SETUP.redis || SETUP.blob) {
-  console.error([SETUP.redis, SETUP.blob].filter(Boolean).join(' '), 'Settings this deployment has that look like stores:',
-    Object.keys(process.env).filter((k) => /REDIS|KV_|BLOB|UPSTASH/i.test(k)).join(', ') || 'none');
+  console.error([SETUP.redis, SETUP.blob].filter(Boolean).join(' '));
 }
 
 const redis = SETUP.redis ? null : new Redis({
@@ -48,9 +49,11 @@ const redis = SETUP.redis ? null : new Redis({
   token: process.env[redisTokenKey],
   automaticDeserialization: false, // the state and its stamp are compared and stored as exact strings
 });
-const blobToken = () => {
-  if (SETUP.blob) throw setupError(SETUP.blob);
-  return process.env[blobTokenKey];
+// How the Blob calls sign in: the store's read-write token, or (newer stores) its id plus Vercel's OIDC.
+const blobAuth = () => {
+  if (blobTokenKey) return { token: process.env[blobTokenKey] };
+  if (blobStoreKey) return { storeId: process.env[blobStoreKey] };
+  throw setupError(SETUP.blob);
 };
 
 // Both keys read on the primary (a script always runs there), so a save never starts from an old copy.
@@ -64,7 +67,7 @@ return 1`;
 
 // ---------- files ----------
 
-const blobOpts = (type) => ({ access: 'public', contentType: type, addRandomSuffix: false, allowOverwrite: true, token: blobToken() });
+const blobOpts = (type) => ({ access: 'public', contentType: type, addRandomSuffix: false, allowOverwrite: true, ...blobAuth() });
 
 async function putFile(name, buffer, type) {
   const b = await put(`uploads/${name}`, buffer, { ...blobOpts(type), multipart: buffer.length > 8 * 1024 * 1024 });
@@ -94,13 +97,13 @@ async function putFilePart(name, buffer, type, { part, parts, size }) {
   const whole = Buffer.concat(bufs);
   if (whole.length !== size) throw Object.assign(new Error(`${name} came out ${whole.length} bytes, not ${size}: send it again.`), { status: 400 });
   await putFile(name, whole, type);
-  await del(urls, { token: blobToken() }).catch(() => {});
+  await del(urls, blobAuth()).catch(() => {});
   await redis.hdel(KEY.pieces, ...keys);
 }
 
 async function removeFile(name) {
   const url = await redis.hget(KEY.files, name);
-  if (url) await del(url, { token: blobToken() });
+  if (url) await del(url, blobAuth());
   await redis.hdel(KEY.files, name);
 }
 
