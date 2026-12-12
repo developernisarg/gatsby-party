@@ -9,6 +9,16 @@ const store = {
 };
 
 let token = store.get('gp-token');
+// Every detective who played on this phone, so a signed-out guest can come back: [{ token, name }].
+let saved = store.get('gp-saved', []);
+const saveDetective = (t, name) => {
+  saved = [{ token: t, name }, ...saved.filter((d) => d.token !== t)].slice(0, 8);
+  store.set('gp-saved', saved);
+};
+const forgetDetective = (t) => {
+  saved = saved.filter((d) => d.token !== t);
+  store.set('gp-saved', saved);
+};
 let S = null; // latest state from the server
 let clockOffset = 0;
 let mountedKey = null;
@@ -43,9 +53,11 @@ async function refresh() {
   S = next;
   clockOffset = S.serverNow - Date.now();
   if (token && !S.me) {
-    token = null; // the host removed this guest, or the party was reset
+    forgetDetective(token); // the host removed this guest, or the party was reset
+    token = null;
     store.set('gp-token', null);
   }
+  if (S.me && !saved.some((d) => d.token === token && d.name === S.me.name)) saveDetective(token, S.me.name);
   render();
   announce();
   firstLoad = false;
@@ -99,6 +111,7 @@ views.home = {
            <div class="kicker">Detective on the case</div>
            <h2>Hello, Detective <span class="deco">${esc(S.me.name)}</span>!</h2>
            <p>You are a detective on this case. Study the exhibits in each round, then answer the two big questions on the <a href="#/statement">Answers</a> tab: <b>who has the envelope?</b> and <b>what was their motive?</b> Bonus questions earn extra points. The highest score wins the Grand Prize.</p>
+           <div class="sign-out">Not ${esc(S.me.name)}? <button type="button" class="small ghost" id="sign-out">Sign out</button></div>
          </div>` : ''}
     <article class="paper"><div class="stamp">OPEN</div><div id="h-intro"></div></article>
     ${S.me
@@ -115,6 +128,15 @@ views.home = {
              <button type="submit">Join the Case</button>
            </div>
            <div class="feedback bad" id="join-error"></div>
+           ${saved.length ? `
+             <div class="saved-detectives">
+               <div class="kicker">Played on this phone before?</div>
+               ${saved.map((d) => `
+                 <div class="row">
+                   <button type="button" class="grow ghost" data-resume="${esc(d.token)}">Continue as ${esc(d.name)}</button>
+                   <button type="button" class="small ghost" data-forget="${esc(d.token)}" aria-label="Forget ${esc(d.name)} on this phone">✕</button>
+                 </div>`).join('')}
+             </div>` : ''}
          </form>`}`,
 
   update() {
@@ -502,6 +524,31 @@ document.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- events
 
 $('view').addEventListener('click', (e) => {
+  if (e.target.closest('#sign-out')) {
+    if (!confirm(`Sign out of Detective ${S.me.name}? You can come back as ${S.me.name} on this phone, or join as someone new.`)) return;
+    token = null;
+    store.set('gp-token', null);
+    location.hash = '#/';
+    mountedKey = null;
+    return refresh();
+  }
+  const resume = e.target.closest('[data-resume]');
+  if (resume) {
+    token = resume.dataset.resume;
+    store.set('gp-token', token);
+    mountedKey = null;
+    return refresh().then(() => {
+      if (!S.me) {
+        $('join-error').textContent = 'That detective is no longer on the case (the host removed them). Join with a name instead.';
+      }
+    });
+  }
+  const forget = e.target.closest('[data-forget]');
+  if (forget) {
+    forgetDetective(forget.dataset.forget);
+    mountedKey = null;
+    return render();
+  }
   const tile = e.target.closest('.tile[data-tile]');
   if (tile) return openViewer(parseRoute().arg, Number(tile.dataset.tile), tile);
   const img = e.target.closest('#gallery img[data-url]');
@@ -580,9 +627,74 @@ function announce() {
   if (!latest) return;
   // Only a newer message pops up: when the host edits or removes one, nothing rings again.
   if (latest.at <= lastAnnouncementAt) return;
-  if (!firstLoad && S.me) toast((latest.kind === 'host' ? '📣 ' : '') + latest.text);
+  if (!firstLoad && S.me) {
+    toast((latest.kind === 'host' ? '📣 ' : '') + latest.text);
+    playJingle();
+  }
   lastAnnouncementAt = latest.at;
   store.set('gp-last-ann-at', lastAnnouncementAt);
+}
+
+// ---------------------------------------------------------------- the wire's jingle
+// Browsers play sound without asking, but only once the guest has touched the page: the first tap
+// wakes the sound up. A short honky-tonk piano riff ending on two Charleston hits. (An iPhone on
+// silent stays silent.)
+let audio = null;
+
+function wakeAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!audio) audio = new AC();
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+  const blip = audio.createBufferSource(); // iPhones unlock sound only by playing something inside a tap
+  blip.buffer = audio.createBuffer(1, 1, 22050);
+  blip.connect(audio.destination);
+  blip.start(0);
+}
+['pointerdown', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, wakeAudio, { passive: true }));
+
+const JINGLE = [
+  // [midi notes, start (s), length (s), loudness]
+  [[76], 0.0, 0.22, 1], [[79], 0.16, 0.2, 0.8], [[81], 0.24, 0.3, 1], [[79], 0.42, 0.18, 0.8],
+  [[75], 0.5, 0.07, 0.6], [[76], 0.54, 0.4, 1],
+  [[48, 64, 67, 69, 72], 0.8, 0.32, 0.9], // Charleston: hit on one...
+  [[48, 60, 64, 67, 69, 76], 1.24, 1.5, 1], // ...and on the "and" of two (a C6 chord)
+];
+
+function jingle(ctx, t0) {
+  const out = ctx.createDynamicsCompressor();
+  const vol = ctx.createGain();
+  vol.gain.value = 0.8;
+  out.connect(vol).connect(ctx.destination);
+  for (const [notes, at, len, loud] of JINGLE) {
+    for (const midi of notes) {
+      const f = 440 * 2 ** ((midi - 69) / 12);
+      const t = t0 + at;
+      const env = ctx.createGain();
+      const peak = (0.32 * loud) / Math.sqrt(notes.length);
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+      env.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.12);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      env.connect(out);
+      // Two strings a little out of tune with each other (an old upright), plus an octave for brightness.
+      for (const [mult, detune, type, lvl] of [[1, -9, 'triangle', 1], [1, 9, 'triangle', 1], [2, 4, 'sine', 0.35]]) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type;
+        o.frequency.value = f * mult;
+        o.detune.value = detune;
+        g.gain.value = lvl;
+        o.connect(g).connect(env);
+        o.start(t);
+        o.stop(t + len + 0.05);
+      }
+    }
+  }
+}
+
+function playJingle() {
+  if (audio && audio.state === 'running') jingle(audio, audio.currentTime + 0.05);
 }
 
 function tick() {

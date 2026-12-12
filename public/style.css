@@ -286,6 +286,10 @@ td.num, th.num { text-align: right; }
 }
 .round-jump a.active { background: var(--gold); border-color: var(--gold); color: #0b0b0d; }
 .has-jump .wrap { padding-bottom: 160px; }
+/* Sign out / come back as a detective saved on this phone. */
+.welcome .sign-out { margin-top: 14px; color: var(--muted); font-size: .85rem; }
+.welcome .sign-out button { margin-left: 6px; }
+.saved-detectives { margin-top: 16px; padding-top: 12px; border-top: 1px dashed rgba(212,175,55,.25); display: grid; gap: 8px; }
 .tab-row a {
   flex: 1; max-width: 160px; color: var(--muted); text-decoration: none; text-align: center;
   padding: 10px 4px 9px; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; position: relative;
