@@ -201,11 +201,10 @@ module.exports = {
         {
           label: 'Exhibit B',
           title: 'The Father-to-Be\'s Many Faces',
-          text: 'Puzzled, cheeky, over the moon: the father-to-be has a face for every occasion. Which one is the real McCoy?',
-          // expressions-1-web.jpg: images/expressions-1.jpg (4000 px, 4.7 MB) at 2400 px, JPEG 85.
+          text: 'Puzzled, astonished, pleased as punch: the father-to-be has a face for every occasion. Which one is the real McCoy?',
           media: {
             type: 'gallery',
-            items: ['father-to-be-expressions1.jpeg', 'round1-exhibitb-1.jpg', 'expressions-1-web.jpg'].map((f) => ({ type: 'image', url: `/uploads/${f}`, from: `images/${f}` })),
+            items: ['father-to-be-expressions1.jpeg', 'father-to-be-expressions2.jpeg', 'father-to-be-expressions3.jpeg'].map((f) => ({ type: 'image', url: `/uploads/${f}`, from: `images/${f}` })),
           },
         },
         {
