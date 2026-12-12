@@ -88,6 +88,7 @@ function buildRounds() {
             <h3>Title &amp; tagline</h3>
             <label>Title</label><input name="title" maxlength="160">
             <label>Tagline</label><input name="tagline" maxlength="300">
+            <label>Heading of its questions on the Answers page (empty = "Bonus Questions")</label><input name="questionsTitle" maxlength="80">
             <div style="margin-top:10px"><button type="submit" class="small">Save</button></div>
           </form>
 
@@ -163,10 +164,10 @@ function updateRound(r) {
         .map(
           (q, i) => `
           <div class="qa-item">
-            <div class="spread"><span>${q.main ? '★ ' : ''}${i + 1}. ${esc(q.prompt)}</span><span class="pts">${q.main ? 'Main · ' : ''}${q.points} pts</span></div>
+            <div class="spread"><span>${q.main ? '★ ' : ''}${i + 1}. ${esc(q.prompt)}</span><span class="pts">${q.main ? 'Main · ' : ''}${q.points} pts${q.anyAnswer ? ' for any answer' : ''}${q.penalty ? ` · −${q.penalty} per wrong pick` : ''}${q.extra ? ` · +${q.extra} if you love it` : ''}</span></div>
             ${q.type === 'choice' || q.type === 'multi' ? `<div class="small muted">${q.type === 'multi' ? `Pick up to ${q.max} of` : 'Choices'}: ${q.options.map(esc).join(' · ')}</div>` : ''}
             ${q.type === 'match' ? `<div class="small muted">A motive for each pick in: ${esc((A.rounds.flatMap((x) => x.questions).find((x) => x.id === q.source) || {}).prompt || '(missing question)')}</div>` : ''}
-            <div class="answers-line">${q.answers.length ? `Accepted: ${q.answers.map(esc).join(' · ')}` : '⚠ Unsettled: no accepted answer yet, so nobody scores. Edit to settle it.'}</div>
+            <div class="answers-line">${q.anyAnswer ? 'Any answer scores. ' + (q.extra ? 'Tap ♥ on an answer you love in the Answers table.' : '') : q.answers.length ? `Accepted: ${q.answers.map(esc).join(' · ')}` : '⚠ Unsettled: no accepted answer yet, so nobody scores. Edit to settle it.'}</div>
             <div class="row" style="margin-top:6px">
               <button class="small ghost" data-act="q-edit" data-rid="${r.id}" data-qid="${q.id}">Edit</button>
               <button class="small danger" data-act="q-del" data-rid="${r.id}" data-qid="${q.id}">Delete</button>
@@ -229,8 +230,11 @@ function renderGrid() {
           const verdict = c.override ?? c.auto;
           const cls = !c.value && c.override === null ? 'none' : verdict ? 'ok' : 'bad';
           const shown = showValue(q, c.value);
-          const pts = q.type === 'multi' || q.type === 'match' ? ` · ${c.earned ?? 0}/${c.max ?? 0} pts` : '';
-          return `<td class="cell ${cls} ${c.override !== null ? 'ovr' : ''}" data-pid="${p.id}" data-qid="${q.id}" title="${esc(shown)}${pts}${c.at ? ` · submitted ${stampOf(c.at)}` : ''}">${esc(shown) || '—'}${pts && c.value ? `<br><span class="small">${c.earned ?? 0}/${c.max ?? 0}</span>` : ''}</td>`;
+          const pts = q.type === 'multi' || q.type === 'match' || q.extra ? ` · ${c.earned ?? 0}/${c.max ?? 0} pts` : '';
+          const love = q.extra && c.value
+            ? `<button type="button" class="love ${c.love ? 'on' : ''}" data-love="${c.love ? 1 : 0}" data-pid="${p.id}" data-qid="${q.id}" title="${c.love ? 'Loved: +' + q.extra + ' pts. Tap to take back.' : 'Love this answer: +' + q.extra + ' pts'}">♥</button>`
+            : '';
+          return `<td class="cell ${cls} ${c.override !== null ? 'ovr' : ''}" data-pid="${p.id}" data-qid="${q.id}" title="${esc(shown)}${pts}${c.at ? ` · submitted ${stampOf(c.at)}` : ''}">${esc(shown) || '—'}${pts && c.value ? `<br><span class="small">${c.earned ?? 0}/${c.max ?? 0}</span>` : ''}${love}</td>`;
         })
         .join('');
       return `<tr><td>${esc(p.name)}</td>${cells}</tr>`;
@@ -268,6 +272,11 @@ async function act(fn, okMsg) {
 }
 
 document.addEventListener('click', (e) => {
+  const heart = e.target.closest('button.love[data-pid]');
+  if (heart) {
+    const value = heart.dataset.love !== '1';
+    return act(() => adminApi('/loves', { method: 'POST', body: { playerId: heart.dataset.pid, questionId: heart.dataset.qid, value } }), value ? 'Loved' : 'Love taken back');
+  }
   const cell = e.target.closest('td.cell[data-pid]');
   if (cell) {
     const c = A.grid[cell.dataset.pid]?.[cell.dataset.qid];
@@ -405,7 +414,7 @@ document.addEventListener('submit', async (e) => {
   }
   if (kind === 'meta') {
     return act(async () => {
-      await adminApi(`/rounds/${rid}`, { method: 'PUT', body: { title: f.elements.title.value, tagline: f.elements.tagline.value } });
+      await adminApi(`/rounds/${rid}`, { method: 'PUT', body: { title: f.elements.title.value, tagline: f.elements.tagline.value, questionsTitle: f.elements.questionsTitle.value } });
       done();
     }, 'Saved');
   }
@@ -477,6 +486,9 @@ function openQuestion(rid, q) {
   $('q-points').value = q?.points ?? 10;
   $('q-main').checked = !!q?.main;
   $('q-max').value = q?.max ?? 10;
+  $('q-any').checked = !!q?.anyAnswer;
+  $('q-penalty').value = q ? q.penalty || 0 : 10;
+  $('q-extra').value = q?.extra ?? 0;
   const multis = A.rounds.flatMap((r) => r.questions.filter((x) => x.type === 'multi').map((x) => ({ r, x })));
   $('q-source').innerHTML = multis.length
     ? multis.map(({ r, x }) => `<option value="${x.id}">Round ${roman(r.number)}: ${esc(x.prompt.slice(0, 60))}</option>`).join('')
@@ -494,7 +506,7 @@ function syncQuestionType() {
   $('q-source-wrap').classList.toggle('hidden', t !== 'match');
   $('q-hint').textContent = {
     choice: 'Accepted answers must match a choice exactly.',
-    multi: 'Accepted answers: the right picks, one per line, matching the choices. Points are per right pick, and each wrong pick cancels a right one.',
+    multi: 'Accepted answers: the right picks, one per line, matching the choices. Points are per right pick, and each wrong pick takes off the points set below (the score can go below zero).',
     match: 'Accepted answers: one line per suspect, "Suspect: keyword / another keyword". A motive counts if it contains any keyword. Points are per right motive. You can also accept or reject a whole answer in the Answers table.',
   }[t] || 'Case, spaces and punctuation are ignored, and answers of five or more letters forgive one typo. You can also rule on any answer yourself in the Answers table.';
 }
@@ -511,6 +523,9 @@ async function saveQuestion() {
     main: $('q-main').checked,
     max: $('q-max').value,
     source: $('q-source').value,
+    anyAnswer: $('q-any').checked,
+    extra: $('q-extra').value,
+    penalty: $('q-penalty').value,
   };
   try {
     const { rid, qid } = editing;

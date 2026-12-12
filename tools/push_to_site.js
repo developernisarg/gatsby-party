@@ -39,6 +39,7 @@ async function call(url, opts) {
     state.players = [];
     state.answers = {};
     state.overrides = {};
+    state.loves = {};
   }
   const urls = new Set();
   const walk = (m) => {

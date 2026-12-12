@@ -37,7 +37,8 @@ and phones check for news every 3 seconds instead of holding a live connection.
   if the host set a timer.
 - **Round page**: the round's exhibit tiles (five in Round I, six in Rounds II and III). Tap one and it opens to show its text, image or video; arrows
   move between exhibits, and examined tiles get a stamp. "Submit Your Answers" leads to the Answers page.
-- **Answers**: the two big questions first, then any other questions of the open rounds. Answers can be
+- **Answers**: the two big questions first (60 and 80 points), then the bonus questions of the open rounds, under
+  headings without round numbers ("Bonus Questions", or the round's own heading, e.g. "The Final Guess"). Answers can be
   changed as often as guests like; each is time-stamped when it changes. The main questions stay open until
   the host closes the last round (closing the case); other questions close with their round. Guests are
   never told whether they are right.
@@ -52,15 +53,18 @@ and phones check for news every 3 seconds instead of holding a live connection.
 - **Edit every exhibit**: label, title, text, and upload an image or video (MP4 is safest; iPhone
   `.MOV` files may not play on Android phones).
 - **Questions** per round, four styles: written answers, multiple choice, **pick several** (e.g. "Who's who?
-  Identify all the suspects", up to a set number of picks; points per right pick, each wrong pick cancels a
-  right one) and **a motive for each pick** (follows a pick-several question; accepted answers are lines like
-  `Uncle: money / inheritance`, points per right motive). Written answers (case, spacing and punctuation ignored; one typo forgiven
+  Identify all the suspects", up to a set number of picks; points per right pick, and a set number taken off per wrong pick, so the
+  score can go below zero: Bonus Question 1 is +5 / −5) and **a motive for each pick** (follows a pick-several question; accepted answers are lines like
+  `Uncle: money / inheritance`, points per right motive). "Points for any answer" gives a question's points to
+  any answer at all (Bonus Question 2: 10), and "extra points" lets the host add more for an answer they love
+  (Bonus Question 2: +10, the ♥ in the Answers table). Written answers (case, spacing and punctuation ignored; one typo forgiven
   on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
   question later. The two main questions (whodunnit, motive) work that way: tick "Main question",
   settle their answers at the reveal, and the standings rank the fastest correct detectives. The side
-  bet (Boy or Girl?) in Round III is settled when the envelope is opened.
+  bet in Round III ("Make the final guess": Boy or Girl, 20 points) is settled when the envelope is opened.
 - **Answers table**: every detective's answers (hover for the time submitted), green or red. Tap a cell to accept or reject an answer
-  yourself (for creative spellings).
+  yourself (for creative spellings). On a question with extra points, tap ♥ to love an answer (tap again to take
+  it back); a guest changing that answer clears it.
 - **Standings settings**: when guests see them, and whether points count from every open round
   (fully live) or only closed rounds. With fully live scoring a guest could change an answer and watch
   their score move; closing each round as the next opens, or choosing "closed rounds only", prevents that.

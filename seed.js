@@ -105,8 +105,8 @@ module.exports = {
       // The two main questions open with Round I and stay open until the last round closes.
       // Their answers are settled at the reveal (edit them on the host's desk).
       questions: [
-        { prompt: 'WHO HAS THE ENVELOPE?', options: SUSPECTS, answers: [], points: 50, main: true },
-        { prompt: 'WHAT WAS THEIR MOTIVE?', answers: [], points: 50, main: true },
+        { prompt: 'WHO HAS THE ENVELOPE?', options: SUSPECTS, answers: [], points: 60, main: true },
+        { prompt: 'WHAT WAS THEIR MOTIVE?', answers: [], points: 80, main: true },
       ],
     },
     {
@@ -156,7 +156,8 @@ module.exports = {
         },
       ],
       // Bonus questions: pick the suspects (any number), then a motive for each one picked.
-      // Settle the answers on the host's desk.
+      // Question 1 is settled on the host's desk. Question 2 scores 10 for any answer, plus 10 more
+      // when the host loves it (the heart in the Answers table).
       questions: [
         {
           id: 'whos-who',
@@ -165,6 +166,7 @@ module.exports = {
           options: SUSPECTS,
           answers: [],
           points: 5,
+          penalty: 5, // per wrong suspect
         },
         {
           id: 'their-game',
@@ -172,12 +174,15 @@ module.exports = {
           type: 'match',
           source: 'whos-who',
           answers: [],
-          points: 5,
+          points: 10,
+          anyAnswer: true,
+          extra: 10,
         },
       ],
     },
     {
       title: 'The Truth Unmasked',
+      questionsTitle: 'The Final Guess', // its card on the Answers page
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
         // B, C and E wait for their files: upload them on the host's desk when they arrive.
@@ -222,9 +227,7 @@ module.exports = {
       ],
       questions: [
         {
-          prompt:
-            'The side bet. Nobody here condones gambling, but everyone is doing it. ' +
-            'The envelope holds one word: Boy or Girl? (Settled when the envelope is opened.)',
+          prompt: 'The side bet. Nobody here condones gambling, but everyone is doing it. Make the final guess.',
           options: ['Boy', 'Girl'],
           answers: [],
           points: 20,

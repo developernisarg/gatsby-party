@@ -128,6 +128,8 @@
       <div id="q-max-wrap">
         <label for="q-max">Most picks allowed</label>
         <input id="q-max" type="number" min="1" max="50" value="10">
+        <label for="q-penalty">Points taken off per wrong pick</label>
+        <input id="q-penalty" type="number" min="0" max="1000" value="10">
       </div>
       <div id="q-source-wrap">
         <label for="q-source">Follows which "pick several" question</label>
@@ -138,6 +140,9 @@
       <p class="small muted" id="q-hint"></p>
       <label for="q-points">Points</label>
       <input id="q-points" type="number" min="0" max="1000" value="10">
+      <label class="check"><input type="checkbox" id="q-any"> Points for any answer: no right answer needed.</label>
+      <label for="q-extra">Extra points you can give an answer you love (♥ in the Answers table; 0 = none)</label>
+      <input id="q-extra" type="number" min="0" max="1000" value="0">
       <label class="check"><input type="checkbox" id="q-main"> Main question (who has the envelope / motive): shown first on the Answers page and stays open until the last round closes.</label>
       <div class="row" style="margin-top:14px">
         <button type="submit">Save</button>

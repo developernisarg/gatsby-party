@@ -58,6 +58,7 @@ function seedState() {
       number: i + 1,
       title: r.title,
       tagline: r.tagline || '',
+      questionsTitle: r.questionsTitle || '', // heading of the round's card on the Answers page
       released: false,
       releasedAt: null,
       releaseAt: null,
@@ -68,6 +69,7 @@ function seedState() {
     players: [],
     answers: {}, // playerId -> questionId -> { value, at }
     overrides: {}, // playerId -> questionId -> true | false  (host's ruling beats the auto-check)
+    loves: {}, // playerId -> questionId -> true  (host loved the answer: the question's extra points)
     photos: [],
     announcements: [],
     version: 1,
@@ -91,6 +93,12 @@ function makeQuestion(q) {
     // A main question (whodunnit, motive) stays open until the last round closes; answering every
     // main question correctly marks a detective as having solved the case, ranked by time.
     main: !!q.main,
+    // anyAnswer: the points go to any answer at all, with no accepted answer to match.
+    // extra: points the host can add for an answer they love (the heart in the Answers table).
+    anyAnswer: !!q.anyAnswer,
+    // penalty (pick several): points taken off per wrong pick; the question's score can go below zero.
+    penalty: type === 'multi' ? Math.max(0, Math.min(1000, parseInt(q.penalty, 10) || 0)) : 0,
+    extra: Math.max(0, Math.min(1000, parseInt(q.extra, 10) || 0)),
   };
 }
 
@@ -185,6 +193,7 @@ function matchKey(q) {
 
 // Most points a question can give: per correct suspect / motive for multi and match questions.
 function maxPoints(q) {
+  if (q.anyAnswer) return q.points;
   if (q.type === 'multi') return q.answers.length * q.points;
   if (q.type === 'match') return matchKey(q).length * q.points;
   return q.points;
@@ -192,13 +201,19 @@ function maxPoints(q) {
 
 // Points before any ruling by the host.
 function autoPoints(q, value) {
-  if (!value || !q.answers.length) return 0;
+  if (!value) return 0;
+  if (q.anyAnswer) {
+    if (q.type === 'multi') return parseList(value).length ? q.points : 0;
+    if (q.type === 'match') return Object.values(parseMap(value)).some((m) => String(m).trim()) ? q.points : 0;
+    return String(value).trim() ? q.points : 0;
+  }
+  if (!q.answers.length) return 0;
   if (q.type === 'multi') {
     const ok = new Set(q.answers.map(normalize));
     let right = 0;
     let wrong = 0;
     for (const pick of parseList(value)) (ok.has(normalize(pick)) ? right++ : wrong++);
-    return Math.max(0, right - wrong) * q.points; // a wrong pick cancels a right one
+    return right * q.points - wrong * (q.penalty || 0); // can go below zero
   }
   if (q.type === 'match') {
     const given = {};
@@ -209,12 +224,19 @@ function autoPoints(q, value) {
 }
 
 // The host's ruling (accept = full points, reject = none) beats the automatic check.
-function questionPoints(playerId, q) {
+function basePoints(playerId, q) {
   const o = state.overrides[playerId]?.[q.id];
   if (o === true) return maxPoints(q);
   if (o === false) return 0;
   const a = state.answers[playerId]?.[q.id];
   return a ? autoPoints(q, a.value) : 0;
+}
+
+const loved = (playerId, q) => !!(q.extra && state.loves?.[playerId]?.[q.id]);
+
+// On top of that, the question's extra points when the host loved the answer.
+function questionPoints(playerId, q) {
+  return basePoints(playerId, q) + (loved(playerId, q) ? q.extra : 0);
 }
 
 function verdict(playerId, q) {
@@ -267,10 +289,8 @@ function leaderboard() {
       let correctAt = 0;
       for (const q of qs) {
         const pts = questionPoints(p.id, q);
-        if (pts > 0) {
-          score += pts;
-          correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
-        }
+        score += pts; // wrong picks can take points off
+        if (pts > 0) correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
       }
       return { id: p.id, name: p.name, score, filed, lastAt, correctAt: correctAt || null, solvedAt: solvedAt(p.id) };
     })
@@ -305,6 +325,7 @@ function publicState(player) {
       number: r.number,
       title: r.title,
       tagline: r.tagline,
+      questionsTitle: r.questionsTitle || '',
       released: r.released,
       releaseAt: r.releaseAt,
       locked: r.locked,
@@ -332,7 +353,8 @@ function adminState() {
           at: a ? a.at : null,
           auto: a ? autoPoints(q, a.value) > 0 : false,
           earned: questionPoints(p.id, q),
-          max: maxPoints(q),
+          max: maxPoints(q) + q.extra,
+          love: loved(p.id, q),
           override: o === true || o === false ? o : null,
         };
       }
@@ -491,6 +513,7 @@ app.put('/api/answers/:roundId', (req, res) => {
     if (v) mine[q.id] = { value: v, at: now() };
     else delete mine[q.id];
     if (state.overrides[player.id]) delete state.overrides[player.id][q.id]; // a new answer needs a new ruling
+    if (state.loves?.[player.id]) delete state.loves[player.id][q.id];
     any = true;
   }
   if (any) changed();
@@ -541,6 +564,7 @@ admin.put('/rounds/:rid', (req, res) => {
   const b = req.body;
   if (b.title !== undefined) r.title = clean(b.title, 160) || r.title;
   if (b.tagline !== undefined) r.tagline = clean(b.tagline, 300);
+  if (b.questionsTitle !== undefined) r.questionsTitle = clean(b.questionsTitle, 80);
   if (b.locked !== undefined) {
     const was = r.locked;
     r.locked = !!b.locked;
@@ -628,6 +652,9 @@ function questionFromBody(b, existingId) {
     type: b.type,
     max: b.max,
     source: b.source,
+    anyAnswer: b.anyAnswer,
+    extra: b.extra,
+    penalty: b.penalty,
   });
 }
 
@@ -675,6 +702,17 @@ admin.post('/overrides', (req, res) => {
   res.json({ ok: true });
 });
 
+// The host loves an answer: the question's extra points on top (value false takes them back).
+admin.post('/loves', (req, res) => {
+  const { playerId, questionId, value } = req.body;
+  if (!state.players.some((p) => p.id === playerId)) return res.status(404).json({ error: 'No such guest.' });
+  const l = ((state.loves ||= {})[playerId] ||= {});
+  if (value === true) l[questionId] = true;
+  else delete l[questionId];
+  changed();
+  res.json({ ok: true });
+});
+
 admin.post('/announce', (req, res) => {
   const text = clean(req.body.text, 300);
   if (!text) return res.status(400).json({ error: 'The wire service needs a message.' });
@@ -687,6 +725,7 @@ admin.delete('/players/:id', (req, res) => {
   state.players = state.players.filter((x) => x.id !== req.params.id);
   delete state.answers[req.params.id];
   delete state.overrides[req.params.id];
+  if (state.loves) delete state.loves[req.params.id];
   changed();
   res.json({ ok: true });
 });

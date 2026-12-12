@@ -246,7 +246,7 @@ views.statement = {
       this.signature = sig;
       host.innerHTML = groups.length
         ? groups.map(statementForm).join('')
-        : '<div class="card empty">No questions yet. They appear here once the host opens Round I.</div>';
+        : '<div class="card empty">No questions yet. They appear here once the investigation begins.</div>';
       for (const [key, values] of Object.entries(kept)) {
         const f = host.querySelector(`form[data-key="${key}"]`);
         if (!f) continue;
@@ -377,7 +377,9 @@ function statementForm(g) {
            <div class="opts">${q.options.map((o) => `<label><input type="radio" name="one-${q.id}" data-one="${q.id}" value="${esc(o)}" ${dis}> ${esc(o)}</label>`).join('')}</div>
          </details>`
       : `<input name="${q.id}" maxlength="200" autocomplete="off" placeholder="Your answer" ${g.locked ? 'disabled' : ''}>`;
-  const title = g.main ? 'The Two Big Questions' : `Round ${roman(g.round.number)} · Bonus Questions`;
+  const title = g.main ? 'The Two Big Questions' : g.round.questionsTitle || 'Bonus Questions';
+  const pts = (q) =>
+    `${q.points} pts${q.anyAnswer ? '' : q.type === 'multi' ? ` per suspect${q.penalty ? `, −${q.penalty} per wrong one` : ''}` : q.type === 'match' ? ' per motive' : ''}${q.extra ? ` · +${q.extra} if the host loves it` : ''}`;
   return `
     <form class="card ${g.main ? 'main-qs' : ''}" data-key="${g.key}" data-rid="${g.rid}">
       <div class="spread">
@@ -386,7 +388,7 @@ function statementForm(g) {
       </div>
       ${g.questions.map((q) => `
         <div class="q">
-          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points && !g.main ? `<span class="pts">${q.points} pts${q.type === 'multi' ? ' per suspect' : q.type === 'match' ? ' per motive' : ''}</span>` : ''}</div>
+          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points && !g.main ? `<span class="pts">${pts(q)}</span>` : ''}</div>
           ${field(q)}
           ${S.myAnswers[q.id] ? `<div class="small muted stamp-time">Submitted ${stampOf(S.myAnswers[q.id].at)}</div>` : ''}
         </div>`).join('')}

@@ -324,6 +324,8 @@ details.round-admin > summary h2 { margin: 0; font-size: 1.2rem; flex: 1; min-wi
 .grid-table td.cell.bad { color: var(--red); }
 .grid-table td.cell.none { color: var(--muted); }
 .grid-table td.cell.ovr::after { content: ' ★'; color: var(--gold); }
+.grid-table td.cell .love { display: block; margin-top: 4px; padding: 2px 8px; font-size: .85rem; line-height: 1.2; background: transparent; color: var(--muted); border: 1px solid currentColor; }
+.grid-table td.cell .love.on { color: #e0566f; background: rgba(224, 86, 111, .15); }
 .grid-table th { white-space: nowrap; }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 45; display: none; align-items: flex-start; justify-content: center; padding: 16px; overflow: auto; }
 .modal-bg.open { display: flex; }
