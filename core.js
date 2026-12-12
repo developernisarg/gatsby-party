@@ -364,7 +364,7 @@ function runUpload(mw, req, res, next) {
     // The handlers after an upload are async (they store the files): report a storage failure.
     Promise.resolve(next()).catch((e) => {
       console.error(e);
-      if (!res.headersSent) res.status(500).json({ error: 'Saving the file failed. Try again.' });
+      if (!res.headersSent) res.status(500).json({ error: e.setup ? e.message : 'Saving the file failed. Try again.' }); // setup: a store the host has to connect
     });
   });
 }
@@ -715,7 +715,7 @@ app.use('/api/admin', admin);
 // Async route errors (storage failures) come back as JSON.
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.type === 'entity.too.large' ? 'That is too large.' : 'Something went wrong. Try again.' });
+  res.status(err.status || 500).json({ error: err.type === 'entity.too.large' ? 'That is too large.' : err.setup ? err.message : 'Something went wrong. Try again.' });
 });
 
 module.exports = { configure, app, seedState, upgradeState, getState, setState, isDirty, clearDirty, applySchedule, nextReleaseAt };

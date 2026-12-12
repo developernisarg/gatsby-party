@@ -21,11 +21,37 @@ const UPLOAD_LIMIT = 4 * 1024 * 1024; // a Vercel function request tops out at 4
 const RETRY_FOR_MS = 8000;
 const KEY = { state: 'gatsby:state', meta: 'gatsby:meta', files: 'gatsby:files', pieces: 'gatsby:pieces' };
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN,
+// The stores' settings, under whatever prefix Vercel gave them when they were connected
+// (KV_REST_API_URL, UPSTASH_REDIS_REST_URL, MYSTORE_KV_REST_API_URL, ...).
+const envKey = (suffix) => Object.keys(process.env).find((k) => (k === suffix || k.endsWith('_' + suffix)) && process.env[k]);
+const redisUrlKey = envKey('UPSTASH_REDIS_REST_URL') || envKey('KV_REST_API_URL');
+const redisTokenKey = redisUrlKey && redisUrlKey.replace(/_URL$/, '_TOKEN');
+const blobTokenKey = envKey('BLOB_READ_WRITE_TOKEN');
+
+// What is missing, in words for the host (names of settings only, never their values).
+const SETUP = {
+  redis: !redisUrlKey || !process.env[redisTokenKey]
+    ? 'Setup: this Vercel project has no Upstash for Redis database connected. In the project: Storage > Upstash for Redis > Connect (keep the suggested prefix), then Deployments > Redeploy.'
+    : null,
+  blob: !blobTokenKey
+    ? 'Setup: this Vercel project has no Blob store connected, so files cannot be saved. In the project: Storage > Blob > Connect, then Deployments > Redeploy.'
+    : null,
+};
+const setupError = (msg) => Object.assign(new Error(msg), { setup: true });
+if (SETUP.redis || SETUP.blob) {
+  console.error([SETUP.redis, SETUP.blob].filter(Boolean).join(' '), 'Settings this deployment has that look like stores:',
+    Object.keys(process.env).filter((k) => /REDIS|KV_|BLOB|UPSTASH/i.test(k)).join(', ') || 'none');
+}
+
+const redis = SETUP.redis ? null : new Redis({
+  url: process.env[redisUrlKey],
+  token: process.env[redisTokenKey],
   automaticDeserialization: false, // the state and its stamp are compared and stored as exact strings
 });
+const blobToken = () => {
+  if (SETUP.blob) throw setupError(SETUP.blob);
+  return process.env[blobTokenKey];
+};
 
 // Both keys read on the primary (a script always runs there), so a save never starts from an old copy.
 const READ = "return { redis.call('GET', KEYS[1]), redis.call('GET', KEYS[2]) }";
@@ -38,7 +64,7 @@ return 1`;
 
 // ---------- files ----------
 
-const blobOpts = (type) => ({ access: 'public', contentType: type, addRandomSuffix: false, allowOverwrite: true });
+const blobOpts = (type) => ({ access: 'public', contentType: type, addRandomSuffix: false, allowOverwrite: true, token: blobToken() });
 
 async function putFile(name, buffer, type) {
   const b = await put(`uploads/${name}`, buffer, { ...blobOpts(type), multipart: buffer.length > 8 * 1024 * 1024 });
@@ -68,13 +94,13 @@ async function putFilePart(name, buffer, type, { part, parts, size }) {
   const whole = Buffer.concat(bufs);
   if (whole.length !== size) throw Object.assign(new Error(`${name} came out ${whole.length} bytes, not ${size}: send it again.`), { status: 400 });
   await putFile(name, whole, type);
-  await del(urls).catch(() => {});
+  await del(urls, { token: blobToken() }).catch(() => {});
   await redis.hdel(KEY.pieces, ...keys);
 }
 
 async function removeFile(name) {
   const url = await redis.hget(KEY.files, name);
-  if (url) await del(url);
+  if (url) await del(url, { token: blobToken() });
   await redis.hdel(KEY.files, name);
 }
 
@@ -136,9 +162,15 @@ function toResponse(res) {
 
 async function handle(req) {
   try {
+    if (SETUP.redis) return json(500, { error: SETUP.redis });
     return await route(req);
   } catch (e) {
     console.error(e);
+    if (e.setup) return json(500, { error: e.message });
+    // A database that refuses or cannot be reached: say so (never the details, which can hold party data).
+    if (/upstash|fetch failed|ENOTFOUND|unauthorized|WRONGPASS/i.test(`${e.name} ${e.message}`)) {
+      return json(500, { error: 'The party\'s database (Upstash for Redis) did not answer. Check its connection in the Vercel project\'s Storage tab, then redeploy.' });
+    }
     return json(500, { error: 'Something went wrong. Try again.' });
   }
 }
