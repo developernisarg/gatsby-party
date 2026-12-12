@@ -227,7 +227,7 @@ module.exports = {
       ],
       questions: [
         {
-          prompt: 'The side bet. Nobody here condones gambling, but everyone is doing it. Make the final guess.',
+          prompt: 'The side bet. Gambling is frowned upon, darling, but everyone is doing it. Make the final guess.',
           options: ['Boy', 'Girl'],
           answers: [],
           points: 20,
