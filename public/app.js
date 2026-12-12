@@ -2,6 +2,7 @@
 //   #/            case file + rounds        #/round/N       the exhibits of round N
 //   #/statement   answers for every round
 //   #/photos      photo wall
+//   #/leaderboard the standings, once the host releases them
 
 const store = {
   get: (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -71,7 +72,7 @@ async function refresh() {
 function render() {
   if (!S) return;
   let route = parseRoute();
-  if (!S.me && route.name !== 'home') {
+  if ((!S.me && route.name !== 'home') || (route.name === 'leaderboard' && !S.leaderboard)) {
     location.hash = '#/';
     route = { name: 'home', arg: null };
   }
@@ -87,6 +88,8 @@ function render() {
   }
 
   $('tabs').classList.toggle('hidden', !S.me);
+  document.body.classList.toggle('signed-in', !!S.me);
+  $('tab-board').classList.toggle('hidden', !S.leaderboard);
   updateBell();
   updateClock();
   if (goWire && route.name === 'home' && S.me) {
@@ -509,6 +512,32 @@ function updateFiledLabel(form, g) {
   if (g.locked) el.textContent = times.length ? `Closed · final answers submitted ${timeOf(Math.max(...times))}` : 'Closed · nothing was submitted';
   else el.textContent = times.length ? `${times.length} of ${g.questions.length} answered` : 'Nothing submitted yet';
 }
+
+// The leaderboard as the host released it: names and totals only.
+views.leaderboard = {
+  mount: () => `
+    <div class="page-head">
+      <div class="numeral">The Standings</div>
+      <h1>Leaderboard</h1>
+      <p id="board-when"></p>
+    </div>
+    <ol id="board" class="board"></ol>`,
+
+  update() {
+    const b = S.leaderboard;
+    if (!b) return;
+    $('board-when').textContent = `Scores as of ${timeOf(b.at)}. The host updates them.`;
+    const medal = ['🥇', '🥈', '🥉'];
+    $('board').innerHTML = b.rows.length
+      ? b.rows.map((r) => `
+          <li class="${r.me ? 'me' : ''}">
+            <span class="rank">${r.rank <= 3 ? medal[r.rank - 1] : r.rank}</span>
+            <span class="who">${esc(r.name)}${r.me ? ' <span class="you">You</span>' : ''}</span>
+            <span class="pts">${r.score} pts</span>
+          </li>`).join('')
+      : '<li class="empty">No detectives yet.</li>';
+  },
+};
 
 views.photos = {
   mount: () => `

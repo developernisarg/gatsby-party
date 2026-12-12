@@ -312,13 +312,41 @@ td.num, th.num { text-align: right; }
 .clock.up { border-color: var(--red); }
 .clock.up .clock-t { color: var(--red); font-size: .9rem; }
 @keyframes clock-pulse { 50% { opacity: .45; } }
-/* The fixed clock sits over the top of the page: push the round page's "Case file" link below it. */
-@media (max-width: 1160px) { .has-clock .topbar { padding-top: 66px; } }
+/* The clock and the bell sit over the top of the page: on narrower screens the page starts below them. */
+@media (max-width: 1160px) { body.signed-in .wrap { padding-top: 58px; } body.signed-in .topbar { padding-top: 4px; } }
 
 /* Desk: a round's countdown controls. */
 .timer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .timer-left { font-family: var(--deco); color: var(--gold); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .timer-left.up { color: var(--red); }
+
+/* ---------- leaderboard ---------- */
+.board { list-style: none; padding: 0; margin: 0 auto; max-width: 560px; display: grid; gap: 8px; }
+.board li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid rgba(212,175,55,.25); border-radius: var(--radius); }
+.board li.me { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.board .rank { width: 2em; text-align: center; font-family: var(--deco); color: var(--gold); font-size: 1.15rem; }
+.board .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board .pts { font-family: var(--deco); color: var(--gold); white-space: nowrap; }
+.board .you { margin-left: 6px; padding: 1px 6px; border-radius: 3px; background: var(--gold); color: var(--bg); font-size: .6rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; vertical-align: 2px; }
+
+/* Desk: live standings and the answer review. */
+.standing { border-top: 1px dashed rgba(212,175,55,.2); }
+.standing summary { display: flex; align-items: center; gap: 12px; padding: 10px 2px; cursor: pointer; list-style: none; }
+.standing summary::-webkit-details-marker { display: none; }
+.standing summary::after { content: '▸'; color: var(--gold-dim); }
+.standing[open] summary::after { content: '▾'; }
+.standing .rank { width: 1.6em; text-align: center; font-family: var(--deco); color: var(--gold); }
+.standing .who { flex: 1; min-width: 0; }
+.standing .pts { font-family: var(--deco); color: var(--gold); }
+.review { padding: 0 2px 12px; display: grid; gap: 10px; }
+.rqa { background: var(--panel-2); border-radius: var(--radius); padding: 8px 10px; }
+.rq { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: .85rem; color: var(--gold-soft); }
+.rq .rpts { margin-left: auto; font-family: var(--deco); color: var(--gold); white-space: nowrap; }
+.ra { margin-top: 6px; overflow-wrap: anywhere; }
+.verdict { display: inline-block; width: 1.2em; font-weight: 700; }
+.verdict.ok { color: var(--green); }
+.verdict.no { color: var(--red); }
+.rulings { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: middle; }
 
 /* ---------- bell (wire messages), top right ---------- */
 .bell {

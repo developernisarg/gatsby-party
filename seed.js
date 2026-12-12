@@ -108,7 +108,7 @@ module.exports = {
       // Their answers are settled at the reveal (edit them on the host's desk).
       questions: [
         { prompt: 'WHO HAS THE ENVELOPE?', options: SUSPECTS, answers: [], points: 60, main: true },
-        { prompt: 'WHAT WAS THEIR MOTIVE?', answers: [], points: 80, main: true },
+        { prompt: 'WHAT WAS THEIR MOTIVE?', answers: [], points: 80, main: true, judge: 'rules' },
       ],
     },
     {
@@ -160,8 +160,10 @@ module.exports = {
         },
       ],
       // Bonus questions: pick the suspects (any number), then a motive for each one picked.
-      // Question 1 is settled on the host's desk. Question 2 scores 10 for any answer, plus 10 more
-      // when the host loves it (the heart in the Answers table).
+      // Question 1: +5 per right suspect, -5 per wrong one. Question 2: 5 per right motive (written
+      // answers judged by rules), plus 10 when the host loves the answers (the heart on the desk).
+      // No answer is ever written here (this repository is public): the host's private answer key
+      // (data/answer-key.json) is put on each party with tools/set_answers.js.
       questions: [
         {
           id: 'whos-who',
@@ -178,8 +180,8 @@ module.exports = {
           type: 'match',
           source: 'whos-who',
           answers: [],
-          points: 10,
-          anyAnswer: true,
+          points: 5, // per right motive
+          judge: 'rules',
           extra: 10,
         },
       ],
@@ -239,7 +241,7 @@ module.exports = {
           prompt: 'The side bet. Gambling is frowned upon, but everyone is doing it. Make the final guess.',
           options: ['Boy', 'Girl'],
           answers: [],
-          points: 20,
+          points: 0, // a side bet: not on the leaderboard
         },
       ],
     },

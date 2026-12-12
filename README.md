@@ -2,8 +2,8 @@
 
 A 1920s mystery party app. Every guest is a detective: they join from their phones, study three rounds
 of clues (exhibits) that the host releases during the evening, answer the two big questions (whodunnit?
-and what was the motive?) on the Answers page. The fastest detective with both answers right wins the
-bounty. Everything updates on every screen without refreshing.
+and what was the motive?) on the Answers page, plus bonus questions. The highest score wins the
+Grand Prize. Everything updates on every screen without refreshing.
 
 ## Run it
 
@@ -68,29 +68,47 @@ both sites.
   never told whether they are right.
 - **Photos**: "The Usual Suspects", a photo wall guests can only look at; the host fills it (upload and caption them on
   the host's desk). Guests never upload anything: joining and answering are all a phone sends.
+- **Leaderboard**: a fourth tab that appears once the host releases the leaderboard: each detective's name and
+  total score, as of the moment the host released or last updated it (never the answers, never per question).
 
 ## The host (`/admin.html`)
 
-The host's desk does three things, and edits or deletes nothing:
+The host's desk:
 
-- **Wire Service**: send an announcement to every phone; the ones already sent are listed below it.
-- **The Rounds**: release a round, or re-seal it to hide it again (guests' answers are kept).
+- **Wire Service**: send an announcement to every phone; reword, delete or clear the ones already sent.
+- **The Rounds**: release a round, or re-seal it to hide it again (guests' answers are kept). Each round has a
+  countdown (15 minutes unless changed) that starts at its release; add or take away time, set it, restart or stop it.
+  It only shows the time: nothing closes at zero.
+- **Leaderboard**: release it to guests, update their copy, or hide it. The live scores below are the host's only;
+  open a detective to see how each answer was judged and rule an answer (or one motive) right or wrong.
 - **Photos**: add photos to the Photos tab, with an optional caption. Every photo is turned into a JPEG of at
   most 1800 px and 3 MB in the browser first, so big phone pictures and screenshots go through; an iPhone
   HEIC photo works where the browser can open it (Safari), and anywhere else the page asks for a JPEG.
 
 Exhibits, questions, the case file and guests are set in `seed.js` and through the host API (`/api/admin/...`,
-PIN in the `x-admin-pin` header); there are no answer timers, closing of answers or answer rulings on the desk.
+PIN in the `x-admin-pin` header).
 
 ## Questions and scoring
 
-Four styles: written answers (case, spacing and punctuation ignored; one typo forgiven on answers of five or
-more letters), multiple choice, **pick several** (points per right pick, and a set number taken off per wrong
-pick, so the score can go below zero: Bonus Question 1 is +5 / −5) and **a motive for each pick** (follows a
-pick-several question; accepted answers are lines like `Uncle: money / inheritance`, points per right motive).
-"Points for any answer" gives a question's points to any answer at all (Bonus Question 2: 10). The two main
-questions (whodunnit, motive: 60 and 80 points) are settled at the reveal; the side bet in Round III ("Make the
-final guess": Boy or Girl, 20 points) is settled when the envelope is opened.
+Four styles: written answers, multiple choice, **pick several** (points per right pick, and a set number taken
+off per wrong pick, so the score can go below zero: Bonus Question 1 is +5 / −5) and **a motive for each pick**
+(follows a pick-several question; points per right motive: Bonus Question 2 is 5, plus 10 when the host loves
+the answers). Written answers (the motive, and each motive in Bonus Question 2) are free text, judged by rules
+rather than exact words: each rule names ideas that must all appear, each idea a list of words or phrases, with
+word endings and one typo forgiven (see "written answers judged by rules" in `core.js`). The host can rule any
+answer right or wrong on the desk. The side bet in Round III (Boy or Girl) is not on the leaderboard.
+
+Leaderboard: every opened round's questions count; highest total wins, and a tie goes to the detective whose
+last point-earning answer came in first.
+
+**The answers are never in this repository** (it is public) and never reach a guest's phone. The host keeps
+them in a private answer key, `data/answer-key.json` (`data/` is never committed), and puts it on each party
+with `tools/set_answers.js` (only the accepted answers and scoring settings change; guests and their answers stay):
+
+    ADMIN_PIN=<the party's PIN> node tools/set_answers.js http://localhost:3000
+    ADMIN_PIN=<the site's PIN> node tools/set_answers.js https://your-site.netlify.app
+
+Run it again after changing the key, or after a party is started fresh from `seed.js`.
 
 ## Content
 

@@ -88,7 +88,9 @@ function makeQuestion(q) {
     options: type === 'match' ? [] : options,
     max: type === 'multi' ? Math.max(1, Math.min(options.length, parseInt(q.max, 10) || options.length)) : undefined,
     source: type === 'match' ? clean(q.source, 40) : undefined,
-    answers: (q.answers || []).map((a) => clean(a, 200)).filter(Boolean),
+    // judge 'rules' (written answers): each accepted answer is a rule, not a text to equal (see ruleMatches).
+    judge: (type === 'text' || type === 'match') && q.judge === 'rules' ? 'rules' : undefined,
+    answers: (q.answers || []).map((a) => clean(a, q.judge === 'rules' ? 4000 : 200)).filter(Boolean),
     points: Math.max(0, Math.min(1000, parseInt(q.points, 10) || 0)),
     // A main question (whodunnit, motive) stays open until the last round closes; answering every
     // main question correctly marks a detective as having solved the case, ranked by time.
@@ -199,11 +201,105 @@ function matchKey(q) {
   }).filter((x) => x && x.who && x.keys.length);
 }
 
+// ---------- written answers judged by rules (motives) ----------
+// A rule is concept groups joined by " + ": every group must appear in the answer. A group lists
+// alternatives joined by " | ", each a pattern (regular-expression syntax) that must start at a word.
+// Example: "return | refund + cloth | outfit". The rules are the party's answer key: they live in its
+// data (set from the host's private answer key), never in this code, and guests never receive them.
+const ruleCache = new Map();
+function compileRule(line) {
+  if (!ruleCache.has(line)) {
+    let groups = null;
+    try {
+      groups = line.split(' + ').map((g) => g.split(' | ').map((alt) => alt.trim()).filter(Boolean))
+        .filter((g) => g.length).map((g) => new RegExp(`(?:^| )(?:${g.join('|')})`));
+    } catch {
+      groups = null; // a broken rule matches nothing
+    }
+    ruleCache.set(line, groups && groups.length ? groups : null);
+  }
+  return ruleCache.get(line);
+}
+
+// Lower case, letters and digits only, single spaces; "it's" -> "its".
+const plainText = (s) => ` ${String(s ?? '').toLowerCase().replace(/['\u2019`]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+// The longer words (or word starts) the rules use: an answer's word that starts one typo away from one
+// of them is read as it ("anouncement" -> "announcement").
+const vocabCache = new Map();
+function vocabOf(rules) {
+  const key = rules.join('\n');
+  if (!vocabCache.has(key)) vocabCache.set(key, [...new Set(key.toLowerCase().match(/[a-z]{5,}/g) || [])]);
+  return vocabCache.get(key);
+}
+
+// One letter wrong, missing, extra, or two neighbours swapped ("retrun").
+function oneTypo(a, b) {
+  if (levenshtein(a, b) <= 1) return true;
+  if (a.length !== b.length) return false;
+  const diff = [...a].map((c, i) => (c === b[i] ? -1 : i)).filter((i) => i >= 0);
+  return diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]];
+}
+
+function readAnswer(value, rules) {
+  const vocab = vocabOf(rules);
+  const words = plainText(value).trim().split(' ').map((w) => {
+    if (w.length < 5 || vocab.some((v) => w.startsWith(v))) return w;
+    for (const v of vocab) {
+      for (const cut of [v.length - 1, v.length, v.length + 1]) {
+        if (cut >= 4 && cut <= w.length && oneTypo(v, w.slice(0, cut))) return v + w.slice(cut);
+      }
+    }
+    return w;
+  });
+  // "...before the reveal" names when something happened, not what the person wanted to do.
+  return ` ${words.join(' ')} `.replace(/ (before|ahead of|prior to|until|after) (the |his |her |their )?(\w+ )?(announcement|reveal|party|video|event|day|shower) /g, ' ');
+}
+
+function ruleMatches(rules, value) {
+  if (!String(value ?? '').trim()) return false;
+  const text = readAnswer(value, rules);
+  return rules.some((line) => {
+    const groups = compileRule(line);
+    return !!groups && groups.every((re) => re.test(text));
+  });
+}
+
+// Match questions judged by rules: "Suspect: rule" lines (several lines for one suspect: any may match).
+function motiveKey(q) {
+  const key = new Map();
+  for (const line of q.answers) {
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    const who = normalize(line.slice(0, i));
+    if (!key.has(who)) key.set(who, []);
+    key.get(who).push(line.slice(i + 1).trim());
+  }
+  return key;
+}
+
+const motiveOverrideKey = (qid, who) => `${qid}::${normalize(who)}`;
+
+// Each motive a detective gave: the automatic verdict, the host's ruling (if any), and the result.
+function motiveDetails(playerId, q, value) {
+  const key = motiveKey(q);
+  const out = [];
+  for (const [who, text] of Object.entries(parseMap(value))) {
+    if (!String(text).trim()) continue;
+    const rules = key.get(normalize(who));
+    const auto = !!rules && ruleMatches(rules, text);
+    const o = state.overrides[playerId]?.[motiveOverrideKey(q.id, who)];
+    const override = o === true || o === false ? o : null;
+    out.push({ who, text: String(text), auto, override, right: override === null ? auto : override });
+  }
+  return out;
+}
+
 // Most points a question can give: per correct suspect / motive for multi and match questions.
 function maxPoints(q) {
   if (q.anyAnswer) return q.points;
   if (q.type === 'multi') return q.answers.length * q.points;
-  if (q.type === 'match') return matchKey(q).length * q.points;
+  if (q.type === 'match') return (q.judge === 'rules' ? motiveKey(q).size : matchKey(q).length) * q.points;
   return q.points;
 }
 
@@ -228,6 +324,7 @@ function autoPoints(q, value) {
     for (const [k, v] of Object.entries(parseMap(value))) given[normalize(k)] = normalize(v);
     return matchKey(q).filter((m) => given[m.who] && m.keys.some((k) => given[m.who].includes(k))).length * q.points;
   }
+  if (q.type === 'text' && q.judge === 'rules') return ruleMatches(q.answers, value) ? q.points : 0;
   return autoCorrect(q, value) ? q.points : 0;
 }
 
@@ -237,7 +334,12 @@ function basePoints(playerId, q) {
   if (o === true) return maxPoints(q);
   if (o === false) return 0;
   const a = state.answers[playerId]?.[q.id];
-  return a ? autoPoints(q, a.value) : 0;
+  if (!a) return 0;
+  // Motives one by one: each right one (by the rules, or by the host's ruling on it) earns the points.
+  if (q.type === 'match' && q.judge === 'rules' && !q.anyAnswer) {
+    return motiveDetails(playerId, q, a.value).filter((m) => m.right).length * q.points;
+  }
+  return autoPoints(q, a.value);
 }
 
 const loved = (playerId, q) => !!(q.extra && state.loves?.[playerId]?.[q.id]);
@@ -259,6 +361,31 @@ function caseClosed() {
 
 function questionLocked(r, q) {
   return q.main ? caseClosed() : r.locked;
+}
+
+// ---------- leaderboard ----------
+// Every opened round's questions count. Highest total wins; a tie goes to the detective whose last
+// point-earning answer came in first. Guests only ever see a copy the host released (names and
+// totals), never which answers were right.
+function standings() {
+  const qs = state.rounds.filter((r) => r.released).flatMap((r) => r.questions);
+  return state.players
+    .map((p) => {
+      const mine = state.answers[p.id] || {};
+      let score = 0;
+      let correctAt = 0;
+      for (const q of qs) {
+        const pts = questionPoints(p.id, q);
+        score += pts; // wrong picks can take points off
+        if (pts > 0) correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
+      }
+      return { id: p.id, name: p.name, score, correctAt: correctAt || null };
+    })
+    .sort((a, b) => b.score - a.score || (a.correctAt || Infinity) - (b.correctAt || Infinity) || a.name.localeCompare(b.name));
+}
+
+function snapshotBoard() {
+  state.board = { at: now(), rows: standings().map(({ id, name, score }) => ({ id, name, score })) };
 }
 
 // ---------- views ----------
@@ -288,6 +415,10 @@ function publicState(player) {
       tiles: r.released && player ? r.tiles : [],
       questions: r.released && player ? r.questions.map(({ answers, ...q }) => q) : [],
     })),
+    // The released leaderboard: names and totals as the host released them, nothing else.
+    leaderboard: state.board && player
+      ? { at: state.board.at, rows: state.board.rows.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, me: r.id === player.id })) }
+      : null,
     myAnswers: player ? state.answers[player.id] || {} : {},
     photos: player ? state.photos.slice().reverse() : [],
     announcements: state.announcements.slice(-20).reverse(),
@@ -311,6 +442,12 @@ function adminState() {
           love: loved(p.id, q),
           override: o === true || o === false ? o : null,
         };
+        if (a && q.type === 'match' && q.judge === 'rules' && !q.anyAnswer) grid[p.id][q.id].motives = motiveDetails(p.id, q, a.value);
+        if (a && q.type === 'multi' && q.answers.length) {
+          const ok = new Set(q.answers.map(normalize));
+          grid[p.id][q.id].picks = parseList(a.value).map((pick) => ({ pick, right: ok.has(normalize(pick)) }));
+        }
+        if (a && q.type === 'choice' && q.answers.length) grid[p.id][q.id].auto = autoCorrect(q, a.value);
       }
     }
   }
@@ -323,6 +460,8 @@ function adminState() {
     rounds: state.rounds,
     players: state.players.map(({ token, ...p }) => p),
     grid,
+    standings: standings(),
+    board: state.board || null,
     photos: state.photos.slice().reverse(),
     announcements: state.announcements.slice(-40).reverse(),
   };
@@ -473,7 +612,8 @@ app.put('/api/answers/:roundId', (req, res) => {
     if (v === (mine[q.id]?.value || '')) continue;
     if (v) mine[q.id] = { value: v, at: now() };
     else delete mine[q.id];
-    if (state.overrides[player.id]) delete state.overrides[player.id][q.id]; // a new answer needs a new ruling
+    const rulings = state.overrides[player.id]; // a new answer needs new rulings (motive by motive too)
+    if (rulings) for (const k of Object.keys(rulings)) if (k === q.id || k.startsWith(`${q.id}::`)) delete rulings[k];
     if (state.loves?.[player.id]) delete state.loves[player.id][q.id];
     any = true;
   }
@@ -640,6 +780,7 @@ function questionFromBody(b, existingId) {
     anyAnswer: b.anyAnswer,
     extra: b.extra,
     penalty: b.penalty,
+    judge: b.judge,
   });
 }
 
@@ -677,12 +818,31 @@ admin.delete('/rounds/:rid/questions/:qid', (req, res) => {
   res.json({ ok: true });
 });
 
+// The host's ruling on an answer: value true (right), false (wrong) or null (back to the automatic
+// check). With who: the ruling on that suspect's motive only (match questions judged by rules).
 admin.post('/overrides', (req, res) => {
-  const { playerId, questionId, value } = req.body;
+  const { playerId, questionId, value, who } = req.body;
   if (!state.players.some((p) => p.id === playerId)) return res.status(404).json({ error: 'No such guest.' });
   const o = (state.overrides[playerId] ||= {});
-  if (value === true || value === false) o[questionId] = value;
-  else delete o[questionId];
+  const k = who ? motiveOverrideKey(questionId, who) : questionId;
+  if (value === true || value === false) o[k] = value;
+  else delete o[k];
+  changed();
+  res.json({ ok: true });
+});
+
+// The leaderboard guests see is a copy of the standings taken when the host releases (or updates) it.
+admin.post('/leaderboard', (req, res) => {
+  const action = req.body.action;
+  if (action === 'release' || action === 'update') {
+    const first = !state.board;
+    snapshotBoard();
+    if (first) announce('host', 'The leaderboard is out! See where you stand on the Leaderboard tab.');
+  } else if (action === 'hide') {
+    state.board = null;
+  } else {
+    return res.status(400).json({ error: 'Release, update or hide?' });
+  }
   changed();
   res.json({ ok: true });
 });
@@ -776,4 +936,4 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.type === 'entity.too.large' ? 'That is too large.' : err.setup ? err.message : 'Something went wrong. Try again.' });
 });
 
-module.exports = { configure, app, seedState, upgradeState, getState, setState, isDirty, clearDirty, applySchedule, nextReleaseAt };
+module.exports = { configure, app, seedState, upgradeState, getState, setState, isDirty, clearDirty, applySchedule, nextReleaseAt, ruleMatches };
