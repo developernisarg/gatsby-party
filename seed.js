@@ -200,28 +200,37 @@ module.exports = {
         },
         {
           label: 'Exhibit B',
+          title: 'The Father-to-Be\'s Many Faces',
+          text: 'Puzzled, thrilled, cheeky, mortified: the father-to-be has a face for every occasion. Which one is the real McCoy?',
+          media: {
+            type: 'gallery',
+            items: ['father-to-be-expressions1.jpeg', 'father-to-be-expressions2.jpeg', 'round1-exhibitb-1.jpg', 'round1-exhibitb-2.jpg'].map((f) => ({ type: 'image', url: `/uploads/${f}`, from: `images/${f}` })),
+          },
+        },
+        {
+          label: 'Exhibit C',
           title: 'A Magician Waits in the Wings',
           text: 'A dapper little magician in his finest cape, with one last trick up his sleeve. Abracadabra, darling!',
           media: { type: 'video', url: '/uploads/NivinTheMagician.mp4', from: 'images/NivinTheMagician.mp4' },
         },
         {
-          label: 'Exhibit C',
+          label: 'Exhibit D',
           title: 'Red-Handed, Old Sport',
           text: 'Caught in the act! Someone small is squirreling something away where nobody would think to look.',
           // images/round2-exhibitc.jpeg with the envelope wiped clean and a golden heart added, 2400 px wide.
           media: { type: 'image', url: '/uploads/round3-exhibitd-heart.jpeg', from: 'images/round3-exhibitd-heart.jpeg' },
         },
         {
-          label: 'Exhibit D',
+          label: 'Exhibit E',
           title: 'The Voice on the Phonograph, Unmasked',
           text: 'Remember those whispers on the phonograph? The voice finally has a face, and my, my, what a face it is.',
           media: { type: 'video', url: '/uploads/host_video.mp4', from: 'images/host_video.mp4' },
         },
         {
-          label: 'Exhibit E',
+          label: 'Exhibit F',
           title: 'The Envelope, at Long Last',
           text: 'Not every secret lives on a screen. Some are tucked away in plain sight.',
-          // The same envelope as Exhibit C (plain, golden heart in the bottom-left corner) lying on the real wood from that photo.
+          // The same envelope as Exhibit D (plain, golden heart in the bottom-left corner) lying on the real wood from that photo.
           media: { type: 'image', url: '/uploads/round3-envelope-table.jpeg', from: 'images/round3-envelope-table.jpeg' },
         },
       ],

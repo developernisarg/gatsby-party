@@ -540,6 +540,18 @@ admin.put('/rounds/:rid/tiles/:tid', (req, res) => {
   res.json({ ok: true });
 });
 
+// Adds an exhibit to a round at position `at` (0 = first; last when left out). No button on the desk:
+// for putting an exhibit back without replacing the party (which would sign the guests out).
+admin.post('/rounds/:rid/tiles', (req, res) => {
+  const r = getRound(req, res);
+  if (!r) return;
+  const t = { id: newId(), label: clean(req.body.label, 60), title: clean(req.body.title, 160), text: clean(req.body.text, 6000), media: null };
+  const at = Number.isInteger(req.body.at) ? Math.max(0, Math.min(req.body.at, r.tiles.length)) : r.tiles.length;
+  r.tiles.splice(at, 0, t);
+  changed();
+  res.json({ ok: true, tile: t });
+});
+
 admin.post('/rounds/:rid/tiles/:tid/media', (req, res) => {
   const r = getRound(req, res);
   if (!r) return;
