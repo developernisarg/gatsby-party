@@ -35,7 +35,7 @@ and phones check for news every 3 seconds instead of holding a live connection.
 
 - **Case**: a "Hello, Detective" welcome, the case summary and rules, and the three rounds. Sealed rounds show a lock, or a countdown
   if the host set a timer.
-- **Round page**: the round's exhibit tiles (five in Round I, six in Rounds II and III). Tap one and it opens to show its text, image or video; arrows
+- **Round page**: the round's exhibit tiles (five in Rounds I and III, six in Round II). Tap one and it opens to show its text, image or video; arrows
   move between exhibits, and examined tiles get a stamp. "Submit Your Answers" leads to the Answers page.
 - **Answers**: the two big questions first (60 and 80 points), then the bonus questions of the open rounds, under
   headings without round numbers ("Bonus Questions", or the round's own heading, e.g. "The Final Guess"). Answers can be
@@ -79,5 +79,5 @@ in `data/uploads/`. Party data from the first version of the app is backed up au
 `data/state-v1-backup-*.json` the first time this version starts.
 
 The exhibits start blank for you to fill in from the host's desk, except the pictures from the `images/` folder
-(Round I Exhibits A to E, Round II Exhibits A to F, Round III Exhibits A, B, D, E and F), which are copied into `data/uploads/` when the state is first created. The `images/` folder
+(Round I Exhibits A to E, Round II Exhibits A to F, Round III Exhibits A, C, D and E), which are copied into `data/uploads/` when the state is first created. The `images/` folder
 is not committed, since the repo is public. The starter questions are the two main questions in Round I (who has the envelope, and their motive), the two bonus questions in Round II (who's who, and their game) and the side bet (Boy or Girl?) in Round III.

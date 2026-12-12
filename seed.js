@@ -189,7 +189,7 @@ module.exports = {
       questionsTitle: 'The Final Guess', // its card on the Answers page
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
-        // C waits for its file: upload it on the host's desk when it arrives.
+        // B waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit A',
           title: 'Caught Peeking by Torchlight',
@@ -201,35 +201,27 @@ module.exports = {
         },
         {
           label: 'Exhibit B',
-          title: 'The Father-to-Be\'s Many Faces',
-          text: 'Shock, delight, bewilderment: the father-to-be has worn them all tonight. Which one is the real McCoy?',
-          // Photo-booth strip of images/father-to-be-expressions1-3.jpeg with the expressions pushed further:
-          // python tools/make_father_faces.py images, then python tools/make_many_faces.py images.
-          media: { type: 'image', url: '/uploads/round3-exhibitb-faces.jpg', from: 'images/round3-exhibitb-faces.jpg' },
-        },
-        {
-          label: 'Exhibit C',
           title: 'A Magician Waits in the Wings',
           text: 'A dapper little magician in his finest cape, with one last trick up his sleeve. Abracadabra, darling!',
         },
         {
-          label: 'Exhibit D',
+          label: 'Exhibit C',
           title: 'Red-Handed, Old Sport',
           text: 'Caught in the act! Someone small is squirreling something away where nobody would think to look.',
           // images/round2-exhibitc.jpeg with the envelope wiped clean and a golden heart added, 2400 px wide.
           media: { type: 'image', url: '/uploads/round3-exhibitd-heart.jpeg', from: 'images/round3-exhibitd-heart.jpeg' },
         },
         {
-          label: 'Exhibit E',
+          label: 'Exhibit D',
           title: 'The Voice on the Phonograph, Unmasked',
           text: 'Remember those whispers on the phonograph? The voice finally has a face, and my, my, what a face it is.',
           media: { type: 'video', url: '/uploads/host_video.mp4', from: 'images/host_video.mp4' },
         },
         {
-          label: 'Exhibit F',
+          label: 'Exhibit E',
           title: 'The Envelope, at Long Last',
           text: 'Not every secret lives on a screen, darling. Some are tucked away in plain sight.',
-          // The same envelope as Exhibit D (plain, golden heart in the bottom-left corner) lying on the real wood from that photo.
+          // The same envelope as Exhibit C (plain, golden heart in the bottom-left corner) lying on the real wood from that photo.
           media: { type: 'image', url: '/uploads/round3-envelope-table.jpeg', from: 'images/round3-envelope-table.jpeg' },
         },
       ],
