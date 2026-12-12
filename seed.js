@@ -69,7 +69,7 @@ module.exports = {
   rounds: [
     {
       title: 'Behind the Glamour',
-      tagline: 'Before anyone else touches the mantelpiece.',
+      tagline: 'A hush-hush receipt, a nosy wire, loose little lips, a late-night edit, and a whisper on the phonograph.',
       tiles: [
         {
           label: 'Exhibit A',

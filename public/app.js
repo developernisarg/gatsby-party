@@ -1,6 +1,6 @@
 // Guest page: a small hash-routed app.
 //   #/            case file + rounds        #/round/N       the exhibits of round N
-//   #/statement   answers for every round    #/standings     live leaderboard
+//   #/statement   answers for every round
 //   #/photos      photo wall
 
 const store = {
@@ -70,7 +70,6 @@ function render() {
   }
 
   $('tabs').classList.toggle('hidden', !S.me);
-  $('tab-standings').classList.toggle('hidden', !S.leaderboardVisible);
   const tab = route.name === 'round' ? 'home' : route.name;
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   tick();
@@ -125,12 +124,7 @@ views.home = {
     $('h-rounds').innerHTML = S.rounds.map(roundCard).join('');
 
     const anyOpen = S.rounds.some((r) => r.released);
-    const after = S.leaderboardAfterRound;
-    $('h-links').innerHTML =
-      (anyOpen ? '<a class="btn wide" href="#/statement">Submit Your Answers</a>' : '') +
-      (S.leaderboardVisible
-        ? '<a class="btn wide ghost" href="#/standings">The Standings · Live</a>'
-        : after > 0 ? `<p class="center muted small">Standings go to print once Round ${roman(after)} opens.</p>` : '');
+    $('h-links').innerHTML = anyOpen ? '<a class="btn wide" href="#/statement">Submit Your Answers</a>' : '';
 
     $('h-feed').innerHTML = S.announcements.length
       ? S.announcements.slice(0, 6).map((a) => `<li><time>${timeOf(a.at)}</time>${esc(a.text)}</li>`).join('')
@@ -416,41 +410,6 @@ function updateFiledLabel(form, g) {
   if (g.locked) el.textContent = times.length ? `Closed · final answers submitted ${timeOf(Math.max(...times))}` : 'Closed · nothing was submitted';
   else el.textContent = times.length ? `${times.length} of ${g.questions.length} answered` : 'Nothing submitted yet';
 }
-
-views.standings = {
-  mount: () => `
-    <div class="page-head">
-      <div class="numeral">The Morning Papers</div>
-      <h1>Standings</h1>
-      <p>Who is cracking the case, and who is merely enjoying the canapés.</p>
-    </div>
-    <div id="sd-body"></div>`,
-
-  update() {
-    const el = $('sd-body');
-    if (!S.leaderboardVisible) {
-      const n = S.leaderboardAfterRound;
-      el.innerHTML = `<div class="card empty">The papers have not gone to print. ${n > 0 ? `Standings appear once Round ${roman(n)} opens.` : ''}</div>`;
-      return;
-    }
-    el.innerHTML = `
-      <div class="card">
-        <div class="spread" style="margin-bottom:6px"><h2 style="margin:0">The Detectives</h2><span class="live">Live</span></div>
-        <div class="scroll-x">
-          <table>
-            <thead><tr><th></th><th>Detective</th><th class="num">Points</th></tr></thead>
-            <tbody>${S.leaderboard.length
-              ? S.leaderboard.map((p, i) => `
-                  <tr class="${p.id === S.me.id ? 'me' : ''}">
-                    <td class="rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td>
-                    <td>${esc(p.name)}</td><td class="num">${p.score}</td>
-                  </tr>`).join('')
-              : '<tr><td colspan="3" class="empty">No detectives yet.</td></tr>'}</tbody>
-          </table>
-        </div>
-      </div>`;
-  },
-};
 
 views.photos = {
   mount: () => `

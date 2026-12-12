@@ -2,8 +2,8 @@
 
 A 1920s mystery party app. Every guest is a detective: they join from their phones, study three rounds
 of clues (exhibits) that the host releases during the evening, answer the two big questions (whodunnit?
-and what was the motive?) on the Answers page, and watch a live leaderboard. The fastest detective with
-both answers right wins the bounty. Everything updates on every screen without refreshing.
+and what was the motive?) on the Answers page. The fastest detective with both answers right wins the
+bounty. Everything updates on every screen without refreshing.
 
 ## Run it
 
@@ -28,7 +28,7 @@ Netlify Blobs, so there is no database to set up.
 3. Copy this computer's party up (exhibits, questions, photos; guests are left behind unless `--keep-guests`):
    `$env:ADMIN_PIN='<pin>'; node tools/push_to_site.js https://<site>.netlify.app`
 
-Limits there: an upload from the host's desk or a phone is at most 4 MB (photos are shrunk in the browser
+Limits there: an upload from the host's desk is at most 4 MB (photos are shrunk in the browser
 first). `push_to_site.js` has no size limit: it sends big files in 2 MB pieces, and the site keeps and serves
 them in pieces, so a phone playing a video only reads the part it is showing. Phones check for news every
 3 seconds instead of holding a live connection; the CDN answers most of those checks.
@@ -48,9 +48,8 @@ goes through, so nothing is lost.
   changed as often as guests like; each is time-stamped when it changes. The main questions stay open until
   the host closes the last round (closing the case); other questions close with their round. Guests are
   never told whether they are right.
-- **Standings**: live leaderboard, shown once Round II opens (configurable). Highest total score first; a tie
-  goes to the earliest correct final submission (the latest timestamp among the detective's correct answers).
-- **Photos**: "The Usual Suspects", a photo wall that only the host fills (upload and caption them on the host's desk).
+- **Photos**: "The Usual Suspects", a photo wall guests can only look at; the host fills it (upload and caption them on
+  the host's desk). Guests never upload anything: joining and answering are all a phone sends.
 
 ## The host (`/admin.html`)
 
@@ -66,14 +65,12 @@ goes through, so nothing is lost.
   (Bonus Question 2: +10, the ♥ in the Answers table). Written answers (case, spacing and punctuation ignored; one typo forgiven
   on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
   question later. The two main questions (whodunnit, motive) work that way: tick "Main question",
-  settle their answers at the reveal, and the standings rank the fastest correct detectives. The side
+  settle their answers at the reveal. The side
   bet in Round III ("Make the final guess": Boy or Girl, 20 points) is settled when the envelope is opened.
 - **Answers table**: every detective's answers (hover for the time submitted), green or red. Tap a cell to accept or reject an answer
   yourself (for creative spellings). On a question with extra points, tap ♥ to love an answer (tap again to take
   it back); a guest changing that answer clears it.
-- **Standings settings**: when guests see them, and whether points count from every open round
-  (fully live) or only closed rounds. With fully live scoring a guest could change an answer and watch
-  their score move; closing each round as the next opens, or choosing "closed rounds only", prevents that.
+- **The Detectives**: everyone who has joined, when, and how many answers they have filed; remove a guest there.
 - Wire-service announcements to every phone, case-file text, guest moderation, and the suspects' photos.
 
 ## Content

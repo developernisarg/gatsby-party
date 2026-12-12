@@ -45,7 +45,7 @@ function render() {
     built = true;
   }
   A.rounds.forEach(updateRound);
-  renderStandings();
+  renderDetectives();
   renderGrid();
   renderPhotos();
   fill($('case-form'), A.caseInfo);
@@ -178,29 +178,21 @@ function updateRound(r) {
     : '<div class="empty">No questions yet.</div>';
 }
 
-// ---------------------------------------------------------------- standings, answers, photos
+// ---------------------------------------------------------------- detectives, answers, photos
 
-function renderStandings() {
-  const s = A.settings;
-  if (document.activeElement !== $('lb-after')) $('lb-after').value = String(s.leaderboardAfterRound);
-  if (document.activeElement !== $('lb-closed')) $('lb-closed').value = s.scoreClosedOnly ? '1' : '0';
-  $('lb-note').textContent =
-    (A.leaderboardVisible ? 'Guests can see the standings now.' : 'Guests cannot see the standings yet.') +
-    ' Highest score wins; a tie goes to the earliest "last correct" time.' + (s.scoreClosedOnly
-      ? ' Points only count once you close a round.'
-      : ' Points update as soon as an answer is filed, so a guest could try answers and watch their score; close a round, or switch to "closed rounds only", to stop that.');
-
-  $('board').innerHTML = A.leaderboard.length
-    ? A.leaderboard
-        .map(
-          (p, i) => `
+function renderDetectives() {
+  $('board').innerHTML = A.players.length
+    ? A.players
+        .map((p) => {
+          const filed = Object.values(A.grid[p.id] || {}).filter((c) => c.value).length;
+          return `
           <tr>
-            <td class="rank">${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.score}</td><td class="num nowrap">${p.correctAt ? stampOf(p.correctAt) : '—'}</td><td class="num">${p.filed}</td>
+            <td>${esc(p.name)}</td><td class="num nowrap">${p.joinedAt ? stampOf(p.joinedAt) : '—'}</td><td class="num">${filed}</td>
             <td style="text-align:right"><button class="small danger" data-act="player-del" data-pid="${p.id}" data-name="${esc(p.name)}">Remove</button></td>
-          </tr>`
-        )
+          </tr>`;
+        })
         .join('')
-    : '<tr><td colspan="6" class="empty">No detectives have joined yet.</td></tr>';
+    : '<tr><td colspan="4" class="empty">No detectives have joined yet.</td></tr>';
 }
 
 // Multi answers are stored as a JSON list, match answers as JSON {suspect: motive}.
@@ -393,8 +385,6 @@ document.addEventListener('change', async (e) => {
     }
     return;
   }
-  if (e.target.id === 'lb-after') act(() => adminApi('/settings', { method: 'PUT', body: { leaderboardAfterRound: Number(e.target.value) } }), 'Saved');
-  if (e.target.id === 'lb-closed') act(() => adminApi('/settings', { method: 'PUT', body: { scoreClosedOnly: e.target.value === '1' } }), 'Saved');
 });
 
 document.addEventListener('submit', async (e) => {

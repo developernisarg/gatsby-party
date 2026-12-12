@@ -40,30 +40,11 @@
       <div id="rounds"></div>
 
       <div class="card">
-        <div class="spread"><h2 style="margin:0">Standings</h2><span class="live">Live</span></div>
-        <div class="row" style="margin:10px 0 4px">
-          <div class="grow">
-            <label for="lb-after">Show standings to guests</label>
-            <select id="lb-after">
-              <option value="0">Always</option>
-              <option value="1">Once Round I opens</option>
-              <option value="2">Once Round II opens</option>
-              <option value="3">Once Round III opens</option>
-              <option value="-1">Never (host only)</option>
-            </select>
-          </div>
-          <div class="grow">
-            <label for="lb-closed">Points count from</label>
-            <select id="lb-closed">
-              <option value="0">Every open round (fully live)</option>
-              <option value="1">Closed rounds only (no testing answers)</option>
-            </select>
-          </div>
-        </div>
-        <p class="small muted" id="lb-note"></p>
+        <h2>The Detectives</h2>
+        <p class="small muted">Everyone who has joined. Removing a detective deletes their answers.</p>
         <div class="scroll-x">
           <table>
-            <thead><tr><th></th><th>Detective</th><th class="num">Points</th><th class="num">Last correct</th><th class="num">Answers</th><th></th></tr></thead>
+            <thead><tr><th>Detective</th><th class="num">Joined</th><th class="num">Answers</th><th></th></tr></thead>
             <tbody id="board"></tbody>
           </table>
         </div>

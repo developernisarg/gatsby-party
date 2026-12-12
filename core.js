@@ -50,9 +50,7 @@ function seedState() {
   return {
     schema: SCHEMA,
     caseInfo: { ...seed.caseInfo },
-    // leaderboardAfterRound: 0 = always visible, -1 = hidden, n = once round n is open.
-    // scoreClosedOnly: count only rounds the host has closed (stops guests testing answers against the board).
-    settings: { leaderboardAfterRound: 2, scoreClosedOnly: false },
+    settings: {},
     rounds: seed.rounds.map((r, i) => ({
       id: newId(),
       number: i + 1,
@@ -253,58 +251,6 @@ function questionLocked(r, q) {
   return q.main ? caseClosed() : r.locked;
 }
 
-// When a detective's answers to every main question became correct: the latest of their timestamps.
-function solvedAt(playerId) {
-  const mains = state.rounds.filter((r) => r.released).flatMap((r) => r.questions).filter((q) => q.main);
-  if (!mains.length) return null;
-  let at = 0;
-  for (const q of mains) {
-    const a = state.answers[playerId]?.[q.id];
-    if (!a || !verdict(playerId, q)) return null;
-    at = Math.max(at, a.at);
-  }
-  return at;
-}
-
-function scoredRounds() {
-  return state.rounds.filter((r) => r.released && (!state.settings.scoreClosedOnly || r.locked));
-}
-
-function leaderboard() {
-  const qs = scoredRounds().flatMap((r) => r.questions);
-  const allQs = state.rounds.filter((r) => r.released).flatMap((r) => r.questions);
-  return state.players
-    .map((p) => {
-      const mine = state.answers[p.id] || {};
-      let score = 0;
-      let filed = 0;
-      let lastAt = 0;
-      for (const q of allQs) {
-        if (mine[q.id]) {
-          filed += 1;
-          lastAt = Math.max(lastAt, mine[q.id].at);
-        }
-      }
-      // Tie-break: when the detective's final correct answers were in (the latest of them).
-      let correctAt = 0;
-      for (const q of qs) {
-        const pts = questionPoints(p.id, q);
-        score += pts; // wrong picks can take points off
-        if (pts > 0) correctAt = Math.max(correctAt, mine[q.id]?.at || 0);
-      }
-      return { id: p.id, name: p.name, score, filed, lastAt, correctAt: correctAt || null, solvedAt: solvedAt(p.id) };
-    })
-    // Highest total score wins; a tie goes to the earliest correct final submission.
-    .sort((a, b) => b.score - a.score || (a.correctAt || Infinity) - (b.correctAt || Infinity) || a.name.localeCompare(b.name));
-}
-
-function leaderboardVisible() {
-  const n = state.settings.leaderboardAfterRound;
-  if (n === 0) return true;
-  if (n < 0) return false;
-  return state.rounds.some((r) => r.number >= n && r.released);
-}
-
 // ---------- views ----------
 
 function findPlayer(token) {
@@ -312,13 +258,11 @@ function findPlayer(token) {
 }
 
 function publicState(player) {
-  const visible = leaderboardVisible();
   return {
     version: state.version,
     serverNow: now(),
     caseInfo: state.caseInfo,
     me: player ? { id: player.id, name: player.name } : null,
-    leaderboardAfterRound: state.settings.leaderboardAfterRound,
     caseClosed: caseClosed(),
     rounds: state.rounds.map((r) => ({
       id: r.id,
@@ -333,8 +277,6 @@ function publicState(player) {
       questions: r.released && player ? r.questions.map(({ answers, ...q }) => q) : [],
     })),
     myAnswers: player ? state.answers[player.id] || {} : {},
-    leaderboardVisible: visible,
-    leaderboard: visible && player ? leaderboard().map(({ lastAt, ...row }) => row) : [],
     photos: player ? state.photos.slice().reverse() : [],
     announcements: state.announcements.slice(-20).reverse(),
   };
@@ -369,8 +311,6 @@ function adminState() {
     rounds: state.rounds,
     players: state.players.map(({ token, ...p }) => p),
     grid,
-    leaderboard: leaderboard(),
-    leaderboardVisible: leaderboardVisible(),
     photos: state.photos.slice().reverse(),
     announcements: state.announcements.slice(-40).reverse(),
   };
@@ -553,16 +493,6 @@ admin.put('/case', (req, res) => {
   if (req.body.caseNo !== undefined) c.caseNo = clean(req.body.caseNo, 120);
   if (req.body.title !== undefined) c.title = clean(req.body.title, 160);
   if (req.body.intro !== undefined) c.intro = clean(req.body.intro, 8000);
-  changed();
-  res.json({ ok: true });
-});
-
-admin.put('/settings', (req, res) => {
-  if (req.body.leaderboardAfterRound !== undefined) {
-    const n = parseInt(req.body.leaderboardAfterRound, 10);
-    if (Number.isFinite(n)) state.settings.leaderboardAfterRound = Math.max(-1, Math.min(state.rounds.length, n));
-  }
-  if (req.body.scoreClosedOnly !== undefined) state.settings.scoreClosedOnly = !!req.body.scoreClosedOnly;
   changed();
   res.json({ ok: true });
 });
