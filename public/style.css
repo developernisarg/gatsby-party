@@ -236,7 +236,7 @@ a.round-card:hover { transform: translateY(-2px); border-color: var(--gold); }
 .q { padding: 14px 0; border-top: 1px dashed rgba(212,175,55,.2); }
 .q:first-of-type { border-top: 0; padding-top: 4px; }
 .q .prompt { margin-bottom: 8px; }
-.q .pts { color: var(--gold); font-family: var(--deco); font-size: .85rem; white-space: nowrap; }
+.q .pts { color: var(--gold); font-family: var(--deco); font-size: .85rem; line-height: 1.45; max-width: 100%; }
 .filed { font-size: .82rem; color: var(--muted); }
 .filed.dirty { color: var(--gold-soft); }
 .pill { display: inline-block; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; padding: 2px 9px; border-radius: 10px; border: 1px solid; white-space: nowrap; }

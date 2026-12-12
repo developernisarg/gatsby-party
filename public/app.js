@@ -378,8 +378,13 @@ function statementForm(g) {
          </details>`
       : `<input name="${q.id}" maxlength="200" autocomplete="off" placeholder="Your answer" ${g.locked ? 'disabled' : ''}>`;
   const title = g.main ? 'The Two Big Questions' : g.round.questionsTitle || 'Bonus Questions';
+  const love = (q) => (q.extra ? ` · +${q.extra} pts if the host loves your answers` : '');
   const pts = (q) =>
-    `${q.points} pts${q.anyAnswer ? '' : q.type === 'multi' ? ` per suspect${q.penalty ? `, −${q.penalty} per wrong one` : ''}` : q.type === 'match' ? ' per motive' : ''}${q.extra ? ` · +${q.extra} if the host loves it` : ''}`;
+    q.anyAnswer
+      ? `${q.points} pts in total for answering${love(q)}`
+      : q.type === 'multi' && q.penalty
+        ? `+${q.points} pts per right suspect · −${q.penalty} pts per wrong one (negative points)${love(q)}`
+        : `${q.points} pts${q.type === 'multi' ? ' per suspect' : q.type === 'match' ? ' per motive' : ''}${love(q)}`;
   return `
     <form class="card ${g.main ? 'main-qs' : ''}" data-key="${g.key}" data-rid="${g.rid}">
       <div class="spread">
@@ -388,7 +393,7 @@ function statementForm(g) {
       </div>
       ${g.questions.map((q) => `
         <div class="q">
-          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points && !g.main ? `<span class="pts">${pts(q)}</span>` : ''}</div>
+          <div class="spread prompt"><span>${esc(q.prompt)}</span>${q.points ? `<span class="pts">${pts(q)}</span>` : ''}</div>
           ${field(q)}
           ${S.myAnswers[q.id] ? `<div class="small muted stamp-time">Submitted ${stampOf(S.myAnswers[q.id].at)}</div>` : ''}
         </div>`).join('')}
