@@ -186,7 +186,7 @@ module.exports = {
       questionsTitle: 'The Final Guess', // its card on the Answers page
       tagline: 'Envelopes leave trails. This one left several.',
       tiles: [
-        // B, C and E wait for their files: upload them on the host's desk when they arrive.
+        // B and C wait for their files: upload them on the host's desk when they arrive.
         {
           label: 'Exhibit A',
           title: 'Caught Peeking by Torchlight',
@@ -217,6 +217,7 @@ module.exports = {
           label: 'Exhibit E',
           title: 'The Voice on the Phonograph, Unmasked',
           text: 'Remember those whispers on the phonograph? The voice finally has a face, and my, my, what a face it is.',
+          media: { type: 'video', url: '/uploads/host_video.mp4', from: 'images/host_video.mp4' },
         },
         {
           label: 'Exhibit F',
