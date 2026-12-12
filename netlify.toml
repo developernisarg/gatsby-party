@@ -1,7 +1,7 @@
 # Netlify: the pages in public/ are served as static files; /api/* and /uploads/* go to one function
 # (netlify/functions/api.mjs, which claims those paths itself). Party data and uploads live in
 # Netlify Blobs: no database to set up.
-# The one setting to add in Netlify (Site configuration > Environment variables): ADMIN_PIN.
+# The one setting to add in Netlify (Project configuration > Environment variables): ADMIN_PIN.
 
 [build]
   publish = "public"

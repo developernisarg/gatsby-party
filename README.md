@@ -23,7 +23,7 @@ If Windows Firewall asks, allow Node on private networks.
 function (`netlify/functions/api.mjs`) running the same game (`core.js`). Party data and uploads are kept in
 Netlify Blobs, so there is no database to set up.
 
-1. In Netlify, Site configuration > Environment variables: add `ADMIN_PIN` (the host's PIN). That is the only setting.
+1. In Netlify, Project configuration > Environment variables: add `ADMIN_PIN` (the host's PIN). That is the only setting.
 2. Deploy (every push to `main` deploys).
 3. Copy this computer's party up (exhibits, questions, photos; guests are left behind unless `--keep-guests`):
    `$env:ADMIN_PIN='<pin>'; node tools/push_to_site.js https://<site>.netlify.app`
