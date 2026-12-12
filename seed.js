@@ -117,7 +117,7 @@ module.exports = {
         {
           label: 'Exhibit A',
           title: 'The Man Behind the Reel',
-          text: "Guess who's been burning the midnight oil over the big reveal reel? Why, the husband himself, and he won't let a soul peek.",
+          text: "Guess who's been burning the midnight oil over the big reveal reel? Why, the father-to-be himself, and he won't let a soul peek.",
           media: { type: 'video', url: '/uploads/husband-gender-video-editing.mp4', from: 'images/husband-gender-video-editing.mp4' },
         },
         {
@@ -147,7 +147,7 @@ module.exports = {
         {
           label: 'Exhibit E',
           title: 'Wires Most Compromising',
-          text: 'Somebody has the husband over a barrel, and these wires are positively dripping with threats.',
+          text: 'Somebody has the father-to-be over a barrel, and these wires are positively dripping with threats.',
           // Made by tools/make_whatsapp_exhibit.py images r2e (the host's phone, chatting with Nisarg).
           media: { type: 'image', url: '/uploads/exhibit-r2e-whatsapp-1.png', from: 'images/exhibit-r2e-whatsapp-1.png' },
         },
@@ -200,8 +200,8 @@ module.exports = {
         },
         {
           label: 'Exhibit B',
-          title: 'The Husband\'s Many Faces',
-          text: 'Shock, delight, bewilderment: the husband has worn them all tonight. Which one is the real McCoy?',
+          title: 'The Father-to-Be\'s Many Faces',
+          text: 'Shock, delight, bewilderment: the father-to-be has worn them all tonight. Which one is the real McCoy?',
         },
         {
           label: 'Exhibit C',
