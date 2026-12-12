@@ -87,7 +87,8 @@ module.exports = {
           label: 'Exhibit C',
           title: 'Out of the Mouths of Babes',
           text: 'The little ones hear everything at these parties, and they simply cannot keep a secret.',
-          media: { type: 'video', url: '/uploads/round3-exhibitc.mp4', from: 'images/round3-exhibitc.mp4' },
+          // images/round1exhibitc.mp4 made 1280 x 720 for phones.
+          media: { type: 'video', url: '/uploads/round1exhibitc-web.mp4', from: 'images/round1exhibitc-web.mp4' },
         },
         {
           label: 'Exhibit D',
