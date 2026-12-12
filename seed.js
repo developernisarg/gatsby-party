@@ -128,7 +128,7 @@ module.exports = {
         },
         {
           label: 'Exhibit C',
-          title: 'A Swell Little Suit',
+          title: 'A Swell Little Tux',
           text: 'One of our dearest friends, caught cooing over a teeny tuxedo. Shopping for somebody, are we?',
           media: {
             type: 'gallery',
