@@ -298,6 +298,28 @@ td.num, th.num { text-align: right; }
 .tab-row a.active { color: var(--gold); }
 .tab-row a.active::before { content: ''; position: absolute; top: 0; left: 25%; right: 25%; height: 2px; background: var(--gold); }
 
+/* ---------- the round's countdown, top left ---------- */
+.clock {
+  position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 12px; z-index: 35;
+  height: 46px; min-width: 96px; padding: 0 14px; box-sizing: border-box; border-radius: 23px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none;
+  background: rgba(11,11,13,.92); color: var(--gold); border: 1px solid var(--gold-dim); box-shadow: 0 4px 18px rgba(0,0,0,.55);
+}
+.clock-k { font-size: .56rem; letter-spacing: .22em; text-transform: uppercase; color: var(--gold-soft); line-height: 1.2; }
+.clock-t { font-family: var(--deco); font-size: 1.05rem; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.clock.low { border-color: var(--red); }
+.clock.low .clock-t { color: var(--red); animation: clock-pulse 1s ease-in-out infinite; }
+.clock.up { border-color: var(--red); }
+.clock.up .clock-t { color: var(--red); font-size: .9rem; }
+@keyframes clock-pulse { 50% { opacity: .45; } }
+/* The fixed clock sits over the top of the page: push the round page's "Case file" link below it. */
+@media (max-width: 1160px) { .has-clock .topbar { padding-top: 66px; } }
+
+/* Desk: a round's countdown controls. */
+.timer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.timer-left { font-family: var(--deco); color: var(--gold); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.timer-left.up { color: var(--red); }
+
 /* ---------- bell (wire messages), top right ---------- */
 .bell {
   position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 35;

@@ -88,6 +88,7 @@ function render() {
 
   $('tabs').classList.toggle('hidden', !S.me);
   updateBell();
+  updateClock();
   if (goWire && route.name === 'home' && S.me) {
     goWire = false;
     requestAnimationFrame(showWire);
@@ -106,6 +107,24 @@ window.addEventListener('hashchange', () => {
   if (parseRoute().name !== 'home') freshIds = new Set();
   render();
 });
+
+// ---------------------------------------------------------------- the round's countdown (top left)
+// The newest open round's clock, set by the host. At zero it says "Time's up" and nothing else changes.
+function updateClock() {
+  const open = S && S.me ? S.rounds.filter((r) => r.released) : [];
+  const r = open[open.length - 1];
+  const on = !!(r && r.endsAt);
+  $('clock').classList.toggle('hidden', !on);
+  document.body.classList.toggle('has-clock', on);
+  if (!on) return;
+  const left = r.endsAt - serverNow();
+  $('clock').href = `#/round/${r.number}`;
+  $('clock-k').textContent = `Round ${roman(r.number)}`;
+  $('clock-t').textContent = left > 0 ? clockText(left) : "Time's up";
+  $('clock').classList.toggle('low', left > 0 && left <= 60000);
+  $('clock').classList.toggle('up', left <= 0);
+  $('clock').setAttribute('aria-label', left > 0 ? `Round ${roman(r.number)}: ${clockText(left)} left` : `Round ${roman(r.number)}: time's up`);
+}
 
 // ---------------------------------------------------------------- the bell (top right)
 // A dot counts the wire messages this detective has not seen; tapping it goes down to the wire on the
@@ -598,6 +617,8 @@ $('view').addEventListener('click', (e) => {
   }
   const forget = e.target.closest('[data-forget]');
   if (forget) {
+    const who = saved.find((d) => d.token === forget.dataset.forget);
+    if (who && !confirm(`Forget Detective ${who.name} on this phone? Their answers stay with the host, but this phone can no longer continue as ${who.name}.`)) return;
     forgetDetective(forget.dataset.forget);
     mountedKey = null;
     return render();
@@ -657,6 +678,8 @@ $('view').addEventListener('submit', async (e) => {
 
   if (form.dataset.key) {
     const btn = form.querySelector('button[type="submit"]');
+    const title = form.querySelector('h2')?.textContent.trim() || 'these questions';
+    if (!confirm(`Submit your answers to "${title}"?\n\nYou can still change them while this card says Open.`)) return;
     btn.disabled = true;
     try {
       const answers = readForm(form, groupOf(form));
@@ -754,6 +777,7 @@ function playJingle() {
 }
 
 function tick() {
+  if (S) updateClock();
   document.querySelectorAll('[data-until]').forEach((el) => {
     el.textContent = countdown(Number(el.dataset.until) - serverNow());
   });

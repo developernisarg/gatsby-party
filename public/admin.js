@@ -1,9 +1,11 @@
-// The host's desk: announcements (send, reword, remove, clear), releasing and re-sealing rounds, and adding photos.
+// The host's desk: announcements (send, reword, remove, clear), releasing and re-sealing rounds, each round's countdown, and adding photos.
 // (Exhibits, questions, the case file and guests are no longer edited here.)
 
 let pin = sessionStorage.getItem('gp-admin-pin') || '';
 let A = null; // latest admin state
 let editingAnn = null; // id of the wire message being reworded
+let clockOffset = 0; // server clock minus this computer's
+const serverNow = () => Date.now() + clockOffset;
 
 const pinHeader = () => ({ 'x-admin-pin': pin });
 const adminApi = (path, opts = {}) => api('/api/admin' + path, { ...opts, headers: pinHeader() });
@@ -13,6 +15,7 @@ async function refresh() {
   if (!pin) return;
   try {
     A = await adminApi('/state');
+    clockOffset = A.serverNow - Date.now();
   } catch (err) {
     if (err.status === 401) {
       pin = '';
@@ -40,6 +43,7 @@ function render() {
   }
   $('ann-clear').classList.toggle('hidden', !A.announcements.length);
   $('rounds').innerHTML = A.rounds.map(roundCard).join('');
+  tickTimers();
   $('photos').innerHTML = A.photos.length
     ? A.photos
         .map(
@@ -87,8 +91,52 @@ function roundCard(r) {
           ? `<button class="small danger" data-act="unrelease" data-rid="${r.id}">Re-seal Round ${roman(r.number)}</button>`
           : `<button data-act="release" data-rid="${r.id}">Release Round ${roman(r.number)}</button>`}
       </div>
+      ${timerRow(r)}
     </div>`;
 }
+
+const minsText = (m) => `${m} min`;
+
+// The round's countdown: guests see it at the top left. It only shows the time; at zero nothing closes.
+function timerRow(r) {
+  const mins = r.timerMins || 15;
+  const id = `data-rid="${r.id}"`;
+  const length = `<button class="small ghost" data-act="t-length" ${id}>Length: ${minsText(mins)} ✎</button>`;
+  if (!r.released) {
+    return `<div class="timer-row"><span class="muted small">Countdown starts when you release it.</span>${length}</div>`;
+  }
+  if (!r.endsAt) {
+    return `<div class="timer-row"><span class="muted small">No countdown running.</span>
+      <button class="small" data-act="t-start" ${id}>Start ${minsText(mins)} countdown</button>${length}</div>`;
+  }
+  const add = (m) => `<button class="small ghost" data-act="t-add" data-mins="${m}" ${id}>${m > 0 ? '+' : '−'}${Math.abs(m)} min</button>`;
+  return `
+    <div class="timer-row">
+      <span class="timer-left" data-ends="${r.endsAt}"></span>
+      <span class="muted small" data-ends-label="${r.endsAt}"></span>
+    </div>
+    <div class="timer-row">
+      ${add(-5)}${add(-1)}${add(1)}${add(5)}
+      <button class="small ghost" data-act="t-set" ${id}>Set time left…</button>
+      <button class="small ghost" data-act="t-start" ${id}>Restart (${minsText(mins)})</button>
+      <button class="small danger" data-act="t-stop" ${id}>Stop</button>
+      ${length}
+    </div>`;
+}
+
+// Every second: the time left on each running countdown.
+function tickTimers() {
+  document.querySelectorAll('[data-ends]').forEach((el) => {
+    const left = Number(el.dataset.ends) - serverNow();
+    el.textContent = left > 0 ? `${clockText(left)} left` : "Time's up";
+    el.classList.toggle('up', left <= 0);
+  });
+  document.querySelectorAll('[data-ends-label]').forEach((el) => {
+    const at = Number(el.dataset.endsLabel);
+    el.textContent = at > serverNow() ? `· guests' clocks reach zero at ${timeOf(at)}` : `· reached zero at ${timeOf(at)}`;
+  });
+}
+setInterval(tickTimers, 1000);
 
 // ---------------------------------------------------------------- actions
 
@@ -139,6 +187,49 @@ document.addEventListener('click', (e) => {
   }
   const rid = b.dataset.rid;
   const r = roundById(rid);
+  const name = r ? `Round ${roman(r.number)}` : '';
+  const putRound = (body, ok) => act(() => adminApi(`/rounds/${rid}`, { method: 'PUT', body }), ok);
+  if (b.dataset.act === 't-length') {
+    const v = prompt(`${name}: how many minutes should its countdown run? (Used when you release, start or restart it.)`, String(r.timerMins || 15));
+    if (v === null) return;
+    const m = Number(v);
+    if (!(m > 0)) return toast('Please give a number of minutes.');
+    if (confirm(`Set ${name}'s countdown length to ${minsText(m)}?${r.endsAt ? ' The clock running now does not change; use Restart to run it from the new length.' : ''}`)) {
+      return putRound({ timerMins: m }, `${name}: countdown length ${minsText(m)}`);
+    }
+    return;
+  }
+  if (b.dataset.act === 't-start') {
+    const mins = r.timerMins || 15;
+    if (confirm(`${r.endsAt ? 'Restart' : 'Start'} ${name}'s countdown at ${minsText(mins)}? Every guest's clock changes at once.`)) {
+      return putRound({ timer: 'start' }, `${name}: ${minsText(mins)} on the clock`);
+    }
+    return;
+  }
+  if (b.dataset.act === 't-add') {
+    const m = Number(b.dataset.mins);
+    if (confirm(`${m > 0 ? 'Add' : 'Take away'} ${minsText(Math.abs(m))} ${m > 0 ? 'to' : 'from'} ${name}'s countdown?`)) {
+      return putRound({ addMins: m }, `${name}: ${m > 0 ? '+' : '−'}${minsText(Math.abs(m))}`);
+    }
+    return;
+  }
+  if (b.dataset.act === 't-set') {
+    const left = Math.max(0, Math.round((r.endsAt - serverNow()) / 60000));
+    const v = prompt(`${name}: how many minutes should be left on the clock?`, String(left));
+    if (v === null) return;
+    const m = Number(v);
+    if (!(m >= 0) || v.trim() === '') return toast('Please give a number of minutes.');
+    if (confirm(`Set ${name}'s clock to ${minsText(m)} left?`)) {
+      return putRound({ leftMins: m }, `${name}: ${minsText(m)} left`);
+    }
+    return;
+  }
+  if (b.dataset.act === 't-stop') {
+    if (confirm(`Stop ${name}'s countdown? Guests' clocks disappear until you start it again.`)) {
+      return putRound({ timer: 'stop' }, `${name}: countdown stopped`);
+    }
+    return;
+  }
   if (b.dataset.act === 'release') {
     return act(() => adminApi(`/rounds/${rid}`, { method: 'PUT', body: { released: true } }), `Round ${roman(r.number)} released`);
   }

@@ -61,6 +61,8 @@ function seedState() {
       releasedAt: null,
       releaseAt: null,
       locked: false,
+      timerMins: DEFAULT_TIMER_MINS, // the round's countdown, started when it is released
+      endsAt: null, // when the running countdown reaches zero (null: no countdown)
       tiles: r.tiles.map((t) => ({ id: newId(), label: t.label, title: t.title, text: t.text || '', media: seedMedia(t.media) })),
       questions: r.questions.map((q) => makeQuestion(q)),
     })),
@@ -130,11 +132,19 @@ function announce(kind, text) {
 
 // ---------- rounds ----------
 
+// Each round has a countdown (default 15 minutes) that starts when the host releases it. It only
+// shows the time: reaching zero says "Time's up" and changes nothing else.
+const DEFAULT_TIMER_MINS = 15;
+const MAX_TIMER_MINS = 600;
+const timerMinsOf = (r) => (Number.isFinite(r.timerMins) && r.timerMins > 0 ? r.timerMins : DEFAULT_TIMER_MINS);
+const clampMins = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(n) * 10) / 10));
+
 function releaseRound(r) {
   if (r.released) return;
   r.released = true;
   r.releasedAt = now();
   r.releaseAt = null;
+  r.endsAt = now() + timerMinsOf(r) * 60000;
   announce('round', `Round ${roman(r.number)} is open: ${r.title}`);
 }
 
@@ -273,6 +283,8 @@ function publicState(player) {
       released: r.released,
       releaseAt: r.releaseAt,
       locked: r.locked,
+      timerMins: timerMinsOf(r),
+      endsAt: r.released ? r.endsAt || null : null,
       tiles: r.released && player ? r.tiles : [],
       questions: r.released && player ? r.questions.map(({ answers, ...q }) => q) : [],
     })),
@@ -522,7 +534,29 @@ admin.put('/rounds/:rid', (req, res) => {
     else {
       r.released = false;
       r.releasedAt = null;
+      r.endsAt = null;
     }
+  }
+  // The countdown. timerMins: its length (used at the next release or start). timer: 'start' runs it
+  // from now for timerMins, 'stop' takes it away. addMins: more (or, below zero, less) time on the
+  // clock, never below zero. leftMins: exactly this much time left from now.
+  if (b.timerMins !== undefined) {
+    const m = Number(b.timerMins);
+    if (!Number.isFinite(m) || m <= 0) return res.status(400).json({ error: 'The timer needs a number of minutes.' });
+    r.timerMins = clampMins(m, 0.5, MAX_TIMER_MINS);
+  }
+  if (b.timer === 'start') r.endsAt = now() + timerMinsOf(r) * 60000;
+  if (b.timer === 'stop') r.endsAt = null;
+  if (b.addMins !== undefined) {
+    const m = Number(b.addMins);
+    if (!Number.isFinite(m) || !m) return res.status(400).json({ error: 'How many minutes?' });
+    const from = r.endsAt && r.endsAt > now() ? r.endsAt : now();
+    r.endsAt = Math.max(now(), from + clampMins(m, -MAX_TIMER_MINS, MAX_TIMER_MINS) * 60000);
+  }
+  if (b.leftMins !== undefined) {
+    const m = Number(b.leftMins);
+    if (!Number.isFinite(m) || m < 0) return res.status(400).json({ error: 'How many minutes?' });
+    r.endsAt = now() + clampMins(m, 0, MAX_TIMER_MINS) * 60000;
   }
   changed();
   res.json({ ok: true });

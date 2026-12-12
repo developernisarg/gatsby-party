@@ -27,6 +27,15 @@ function countdown(ms) {
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${sec}`;
 }
 
+// A round's countdown: 12:05, or 1:02:05 past an hour.
+function clockText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
 // Plain text -> paragraphs. A line starting with "# " becomes a small heading.
 // **bold** and *italic* inside case text.
 function inline(line) {
