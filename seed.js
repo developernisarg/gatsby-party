@@ -203,7 +203,8 @@ module.exports = {
           label: 'Exhibit B',
           title: 'The Father-to-Be\'s Many Faces',
           text: 'Shock, delight, bewilderment: the father-to-be has worn them all tonight. Which one is the real McCoy?',
-          // Photo-booth strip of images/father-to-be-expressions1-3.jpeg, made by tools/make_many_faces.py images.
+          // Photo-booth strip of images/father-to-be-expressions1-3.jpeg with the expressions pushed further:
+          // python tools/make_father_faces.py images, then python tools/make_many_faces.py images.
           media: { type: 'image', url: '/uploads/round3-exhibitb-faces.jpg', from: 'images/round3-exhibitb-faces.jpg' },
         },
         {
