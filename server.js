@@ -3,7 +3,7 @@
 // a live leaderboard and a photo wall of the usual suspects (uploaded by the host).
 //
 // This file runs it as a Node server with everything on disk (`npm start`). On Netlify the same
-// game (core.js) runs in netlify/functions/api.js with Netlify Blobs for storage.
+// game (core.js) runs in netlify/functions/api.mjs with Netlify Blobs for storage.
 
 const express = require('express');
 const crypto = require('crypto');
@@ -38,6 +38,8 @@ core.configure({
   adminPin: config.adminPin,
   files: {
     put: (name, buffer) => fs.promises.writeFile(path.join(UPLOAD_DIR, name), buffer),
+    // Pieces arrive in order: the first one starts the file, the rest are added to its end.
+    putPart: (name, buffer, type, { part }) => (part === 0 ? fs.promises.writeFile : fs.promises.appendFile)(path.join(UPLOAD_DIR, name), buffer),
     remove: (name) => fs.promises.rm(path.join(UPLOAD_DIR, name), { force: true }),
     seedFrom: (src, name) => {
       if (!fs.existsSync(src)) return false;

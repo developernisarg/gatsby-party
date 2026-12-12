@@ -1,5 +1,6 @@
 # Netlify: the pages in public/ are served as static files; /api/* and /uploads/* go to one function
-# (netlify/functions/api.js). Party data and uploads live in Netlify Blobs: no database to set up.
+# (netlify/functions/api.mjs, which claims those paths itself). Party data and uploads live in
+# Netlify Blobs: no database to set up.
 # The one setting to add in Netlify (Site configuration > Environment variables): ADMIN_PIN.
 
 [build]
@@ -13,18 +14,6 @@
   node_bundler = "esbuild"
   external_node_modules = ["express", "multer", "serverless-http", "@netlify/blobs"]
   included_files = ["seed.js"]
-
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/api/:splat"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/uploads/*"
-  to = "/.netlify/functions/api/uploads/:splat"
-  status = 200
-  force = true
 
 [[redirects]]
   from = "/host.html"

@@ -20,7 +20,7 @@ If Windows Firewall asks, allow Node on private networks.
 ## On Netlify (a website anyone can open)
 
 `netlify.toml` sets it up: the pages in `public/` are static files and `/api/*` and `/uploads/*` go to one
-function (`netlify/functions/api.js`) running the same game (`core.js`). Party data and uploads are kept in
+function (`netlify/functions/api.mjs`) running the same game (`core.js`). Party data and uploads are kept in
 Netlify Blobs, so there is no database to set up.
 
 1. In Netlify, Site configuration > Environment variables: add `ADMIN_PIN` (the host's PIN). That is the only setting.
@@ -28,8 +28,14 @@ Netlify Blobs, so there is no database to set up.
 3. Copy this computer's party up (exhibits, questions, photos; guests are left behind unless `--keep-guests`):
    `$env:ADMIN_PIN='<pin>'; node tools/push_to_site.js https://<site>.netlify.app`
 
-Limits there: each upload is at most 4 MB (photos are shrunk in the browser first; compress big videos),
-and phones check for news every 3 seconds instead of holding a live connection.
+Limits there: an upload from the host's desk or a phone is at most 4 MB (photos are shrunk in the browser
+first). `push_to_site.js` has no size limit: it sends big files in 2 MB pieces, and the site keeps and serves
+them in pieces, so a phone playing a video only reads the part it is showing. Phones check for news every
+3 seconds instead of holding a live connection; the CDN answers most of those checks.
+
+Made for 40+ guests at once: there is no limit per Wi-Fi, and when many guests save at the same moment
+(everyone joining, or submitting answers at the bell), each save is retried on the newest data until it
+goes through, so nothing is lost.
 
 ## Guests (`/`)
 

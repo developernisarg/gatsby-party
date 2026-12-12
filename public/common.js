@@ -64,10 +64,17 @@ async function api(path, { method = 'GET', body, headers = {} } = {}) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(path, opts);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
-  return data;
+  // "Busy" means nothing was saved (many guests saved at the same moment): try again a few times.
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return data;
+    if (res.status === 503 && data.busy && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 500 + Math.random() * 1500));
+      continue;
+    }
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  }
 }
 
 // Upload with a progress callback (fetch cannot report upload progress).
@@ -96,7 +103,9 @@ function subscribe(onChange, everyMs = 3000) {
   async function check() {
     clearTimeout(timer);
     try {
-      const r = await fetch('/api/version', { cache: 'no-store' });
+      // Plain request (no "no-store"): the server marks the answer "no-cache", so the phone always asks
+      // again, and the site's CDN can answer for everyone for 2 seconds.
+      const r = await fetch('/api/version');
       const { version } = await r.json();
       if (version !== last) {
         last = version;

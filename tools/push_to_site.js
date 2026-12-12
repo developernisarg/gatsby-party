@@ -11,7 +11,7 @@ const site = (process.argv.find((a) => /^https?:\/\//.test(a)) || '').replace(/\
 const keepGuests = process.argv.includes('--keep-guests');
 const pin = process.env.ADMIN_PIN;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
-const LIMIT = 4 * 1024 * 1024;
+const PIECE = 2 * 1024 * 1024; // files are sent in pieces of this size (the Netlify site keeps them so)
 const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
 
 if (!site || !pin) {
@@ -51,19 +51,19 @@ async function call(url, opts) {
   state.photos.forEach((p) => urls.add(p.url));
 
   const names = [...urls].filter((u) => u.startsWith('/uploads/')).map((u) => path.basename(u));
-  const tooBig = names.filter((n) => fs.statSync(path.join(DATA_DIR, 'uploads', n)).size > LIMIT);
-  if (tooBig.length) {
-    console.error(`These files are over 4 MB; shrink them first:\n  ${tooBig.join('\n  ')}`);
-    process.exit(1);
-  }
   let i = 0;
   for (const n of names) {
     const buf = fs.readFileSync(path.join(DATA_DIR, 'uploads', n));
-    await call(`/api/admin/import/file/${encodeURIComponent(n)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': TYPES[path.extname(n).toLowerCase()] || 'application/octet-stream' },
-      body: buf,
-    });
+    const type = TYPES[path.extname(n).toLowerCase()] || 'application/octet-stream';
+    const parts = Math.max(1, Math.ceil(buf.length / PIECE));
+    for (let k = 0; k < parts; k++) {
+      const q = parts > 1 ? `?part=${k}&parts=${parts}&size=${buf.length}&chunk=${PIECE}` : '';
+      await call(`/api/admin/import/file/${encodeURIComponent(n)}${q}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': type },
+        body: buf.subarray(k * PIECE, (k + 1) * PIECE),
+      });
+    }
     console.log(`  ${++i}/${names.length}  ${n}  (${(buf.length / 1048576).toFixed(1)} MB)`);
   }
   await call('/api/admin/import/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });

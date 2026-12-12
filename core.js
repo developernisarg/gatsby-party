@@ -1,5 +1,5 @@
 // The game itself: state, scoring and every API route. Storage is plugged in by the runtime:
-// server.js (a Node server with files on disk) or netlify/functions/api.js (Netlify Blobs).
+// server.js (a Node server with files on disk) or netlify/functions/api.mjs (Netlify Blobs).
 
 const express = require('express');
 const multer = require('multer');
@@ -9,7 +9,7 @@ const path = require('path');
 const SCHEMA = 2;
 
 // Set by the runtime with configure().
-let files = null; // { put(name, buffer, mime), remove(name), seedFrom(srcPath, name) -> bool }
+let files = null; // { put(name, buffer, mime), putPart(name, buffer, mime, {part, parts, size, chunk}), remove(name), seedFrom(srcPath, name) -> bool }
 let adminPin = '';
 let uploadLimit = 500 * 1024 * 1024;
 let onChange = () => {};
@@ -447,10 +447,19 @@ function checkPin(req, res, next) {
 }
 
 // Copying a party from another server (tools/push_to_site.js): files one at a time, then the state.
+// A file bigger than one request comes in pieces: ?part=<0..parts-1>&parts=<n>&size=<bytes>&chunk=<piece size>,
+// in order, every piece but the last exactly chunk bytes.
 app.put('/api/admin/import/file/:name', checkPin, (req, res, next) => express.raw({ type: () => true, limit: uploadLimit })(req, res, next), (req, res, next) => {
   const name = path.basename(req.params.name);
   if (!/^[\w.-]+$/.test(name)) return res.status(400).json({ error: 'Bad file name.' });
-  Promise.resolve(files.put(name, req.body, req.get('content-type') || 'application/octet-stream')).then(() => res.json({ ok: true }), next);
+  const type = req.get('content-type') || 'application/octet-stream';
+  const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (req.query.parts === undefined) return Promise.resolve(files.put(name, body, type)).then(() => res.json({ ok: true }), next);
+  const [part, parts, size, chunk] = ['part', 'parts', 'size', 'chunk'].map((k) => Number(req.query[k]));
+  const ok = [part, parts, size, chunk].every(Number.isInteger) && parts >= 1 && part >= 0 && part < parts && chunk > 0 &&
+    Math.ceil(size / chunk) === parts && body.length === (part < parts - 1 ? chunk : size - chunk * (parts - 1));
+  if (!ok) return res.status(400).json({ error: 'Bad file piece.' });
+  Promise.resolve(files.putPart(name, body, type, { part, parts, size, chunk })).then(() => res.json({ ok: true }), next);
 });
 app.put('/api/admin/import/state', checkPin, express.json({ limit: '5mb' }), (req, res) => {
   const s = req.body;
