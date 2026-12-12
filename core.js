@@ -672,6 +672,30 @@ admin.post('/announce', (req, res) => {
   res.json({ ok: true });
 });
 
+// The host can reword or remove what is on the wire, or clear it. Guests' phones only pop up new
+// messages, so an edit or a removal does not ring again.
+admin.put('/announcements/:id', (req, res) => {
+  const a = state.announcements.find((x) => x.id === req.params.id);
+  if (!a) return res.status(404).json({ error: 'That message is no longer on the wire.' });
+  const text = clean(req.body.text, 300);
+  if (!text) return res.status(400).json({ error: 'The wire service needs a message.' });
+  a.text = text;
+  changed();
+  res.json({ ok: true });
+});
+
+admin.delete('/announcements/:id', (req, res) => {
+  state.announcements = state.announcements.filter((x) => x.id !== req.params.id);
+  changed();
+  res.json({ ok: true });
+});
+
+admin.delete('/announcements', (req, res) => {
+  state.announcements = [];
+  changed();
+  res.json({ ok: true });
+});
+
 admin.delete('/players/:id', (req, res) => {
   state.players = state.players.filter((x) => x.id !== req.params.id);
   delete state.answers[req.params.id];

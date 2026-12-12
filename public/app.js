@@ -12,7 +12,7 @@ let token = store.get('gp-token');
 let S = null; // latest state from the server
 let clockOffset = 0;
 let mountedKey = null;
-let lastAnnouncement = store.get('gp-last-ann');
+let lastAnnouncementAt = Number(store.get('gp-last-ann-at', 0)) || 0; // newest message already shown
 let firstLoad = true;
 const seenTiles = new Set(store.get('gp-seen-tiles', []));
 
@@ -71,7 +71,12 @@ function render() {
 
   $('tabs').classList.toggle('hidden', !S.me);
   const tab = route.name === 'round' ? 'home' : route.name;
-  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  document.querySelectorAll('#tabs .tab-row a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  // A shortcut to each round, above the menu, as soon as the host opens it.
+  const open = S.me ? S.rounds.filter((r) => r.released) : [];
+  const jump = open.map((r) => `<a href="#/round/${r.number}" class="${route.name === 'round' && route.arg === r.number ? 'active' : ''}">Round ${roman(r.number)}</a>`).join('');
+  if ($('round-jump').innerHTML !== jump) $('round-jump').innerHTML = jump;
+  document.body.classList.toggle('has-jump', open.length > 0);
   tick();
 }
 
@@ -502,7 +507,7 @@ $('view').addEventListener('click', (e) => {
   const img = e.target.closest('#gallery img[data-url]');
   if (img) {
     e.stopPropagation();
-    openLightbox(img.dataset.url, img.dataset.cap);
+    openLightbox(img.dataset.url, img.dataset.cap, 'Not a clue, old sport! This is simply how our suspects look today.');
   }
 });
 
@@ -573,11 +578,11 @@ $('view').addEventListener('submit', async (e) => {
 function announce() {
   const latest = S.announcements[0];
   if (!latest) return;
-  if (latest.id !== lastAnnouncement && !firstLoad && S.me) {
-    toast((latest.kind === 'host' ? '📣 ' : '') + latest.text);
-  }
-  lastAnnouncement = latest.id;
-  store.set('gp-last-ann', lastAnnouncement);
+  // Only a newer message pops up: when the host edits or removes one, nothing rings again.
+  if (latest.at <= lastAnnouncementAt) return;
+  if (!firstLoad && S.me) toast((latest.kind === 'host' ? '📣 ' : '') + latest.text);
+  lastAnnouncementAt = latest.at;
+  store.set('gp-last-ann-at', lastAnnouncementAt);
 }
 
 function tick() {

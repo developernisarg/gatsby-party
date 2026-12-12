@@ -11,9 +11,12 @@
   <div class="wrap" id="view"></div>
 
   <nav id="tabs" class="tabs hidden">
-    <a href="#/" data-tab="home"><span class="ico">🗂</span>Case</a>
-    <a href="#/statement" data-tab="statement"><span class="ico">✒</span>Answers</a>
-    <a href="#/photos" data-tab="photos"><span class="ico">📷</span>Photos</a>
+    <div id="round-jump" class="round-jump"></div>
+    <div class="tab-row">
+      <a href="#/" data-tab="home"><span class="ico">🗂</span>Case</a>
+      <a href="#/statement" data-tab="statement"><span class="ico">✒</span>Answers</a>
+      <a href="#/photos" data-tab="photos"><span class="ico">📷</span>Photos</a>
+    </div>
   </nav>
 
   <div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title">
@@ -31,7 +34,7 @@
     </div>
   </div>
 
-  <div id="lightbox" class="lightbox"><img alt=""><div class="cap"></div></div>
+  <div id="lightbox" class="lightbox"><div class="lb-title" hidden></div><img alt=""><div class="cap"></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="/common.js"></script>

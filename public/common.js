@@ -121,8 +121,13 @@ function subscribe(onChange, everyMs = 3000) {
   check();
 }
 
-function openLightbox(url, caption) {
+function openLightbox(url, caption, title) {
   const lb = $('lightbox');
+  const head = lb.querySelector('.lb-title');
+  if (head) {
+    head.textContent = title || '';
+    head.hidden = !title;
+  }
   lb.querySelector('img').src = url;
   lb.querySelector('.cap').textContent = caption || '';
   lb.classList.add('open');

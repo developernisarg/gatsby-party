@@ -266,21 +266,33 @@ td.num, th.num { text-align: right; }
 .lightbox.open { display: flex; }
 .lightbox img { max-width: 100%; max-height: 80vh; border: 2px solid var(--gold); }
 .lightbox .cap { margin-top: 10px; text-align: center; }
+.lightbox .lb-title { font-family: var(--deco); color: var(--gold); text-align: center; font-size: 1.05rem; line-height: 1.35; max-width: 30em; margin-bottom: 12px; }
+.feed .ann-acts { float: right; display: flex; gap: 6px; margin-left: 8px; }
+.feed li.editing form { margin: 0; }
 
 /* ---------- tabs ---------- */
 .tabs {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
-  display: flex; justify-content: center;
   background: rgba(11,11,13,.97); border-top: 1px solid var(--gold-dim);
   padding-bottom: env(safe-area-inset-bottom);
 }
-.tabs a {
+.tab-row { display: flex; justify-content: center; }
+/* Round shortcuts above the menu: one per opened round. */
+.round-jump { display: flex; justify-content: center; gap: 8px; padding: 9px 12px 3px; overflow-x: auto; scrollbar-width: none; }
+.round-jump:empty { display: none; }
+.round-jump a {
+  flex: 0 0 auto; min-width: 88px; padding: 7px 12px; border: 1px solid var(--gold-dim); border-radius: 999px;
+  color: var(--gold); text-decoration: none; text-align: center; font-family: var(--deco); font-size: .78rem; letter-spacing: .1em;
+}
+.round-jump a.active { background: var(--gold); border-color: var(--gold); color: #0b0b0d; }
+.has-jump .wrap { padding-bottom: 160px; }
+.tab-row a {
   flex: 1; max-width: 160px; color: var(--muted); text-decoration: none; text-align: center;
   padding: 10px 4px 9px; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; position: relative;
 }
-.tabs a .ico { display: block; font-size: 1.25rem; margin-bottom: 1px; letter-spacing: 0; }
-.tabs a.active { color: var(--gold); }
-.tabs a.active::before { content: ''; position: absolute; top: 0; left: 25%; right: 25%; height: 2px; background: var(--gold); }
+.tab-row a .ico { display: block; font-size: 1.25rem; margin-bottom: 1px; letter-spacing: 0; }
+.tab-row a.active { color: var(--gold); }
+.tab-row a.active::before { content: ''; position: absolute; top: 0; left: 25%; right: 25%; height: 2px; background: var(--gold); }
 
 /* ---------- toast ---------- */
 .toast {

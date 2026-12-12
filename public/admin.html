@@ -29,8 +29,11 @@
       <p class="center small muted">Guests join at <span class="deco" id="guest-url"></span> · <a href="/" target="_blank">open guest view</a></p>
 
       <div class="card">
-        <h2>Wire Service</h2>
-        <form id="announce-form" class="row">
+        <div class="spread">
+          <h2 style="margin:0">Wire Service</h2>
+          <button class="small danger hidden" id="ann-clear" data-act="ann-clear">Clear the wire</button>
+        </div>
+        <form id="announce-form" class="row" style="margin-top:12px">
           <input id="announce-text" class="grow" maxlength="300" placeholder="The bar is now accepting confessions.">
           <button type="submit">Announce</button>
         </form>

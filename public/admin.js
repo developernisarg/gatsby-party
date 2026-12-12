@@ -1,8 +1,9 @@
-// The host's desk: announcements, releasing and re-sealing rounds, and adding photos.
+// The host's desk: announcements (send, reword, remove, clear), releasing and re-sealing rounds, and adding photos.
 // (Exhibits, questions, the case file and guests are no longer edited here.)
 
 let pin = sessionStorage.getItem('gp-admin-pin') || '';
 let A = null; // latest admin state
+let editingAnn = null; // id of the wire message being reworded
 
 const pinHeader = () => ({ 'x-admin-pin': pin });
 const adminApi = (path, opts = {}) => api('/api/admin' + path, { ...opts, headers: pinHeader() });
@@ -30,9 +31,14 @@ async function refresh() {
 function render() {
   $('a-title').textContent = A.caseInfo.title;
   $('guest-url').textContent = location.origin;
-  $('feed').innerHTML = A.announcements.length
-    ? A.announcements.map((a) => `<li><time>${timeOf(a.at)}</time>${esc(a.text)}</li>`).join('')
-    : '<li class="empty">Nothing on the wire yet.</li>';
+  if (editingAnn && !A.announcements.some((a) => a.id === editingAnn)) editingAnn = null;
+  // A live update must not wipe a message the host is in the middle of rewording.
+  if (!(editingAnn && $('ann-edit-text'))) {
+    $('feed').innerHTML = A.announcements.length
+      ? A.announcements.map(feedItem).join('')
+      : '<li class="empty">Nothing on the wire yet.</li>';
+  }
+  $('ann-clear').classList.toggle('hidden', !A.announcements.length);
   $('rounds').innerHTML = A.rounds.map(roundCard).join('');
   $('photos').innerHTML = A.photos.length
     ? A.photos
@@ -45,6 +51,27 @@ function render() {
         )
         .join('')
     : '<div class="empty" style="grid-column:1/-1">No photographs yet.</div>';
+}
+
+function feedItem(a) {
+  if (a.id === editingAnn) {
+    return `
+      <li class="editing">
+        <form id="ann-edit-form" class="row" data-aid="${a.id}">
+          <input id="ann-edit-text" class="grow" maxlength="300" value="${esc(a.text)}" required>
+          <button type="submit" class="small">Save</button>
+          <button type="button" class="small ghost" data-act="ann-cancel">Cancel</button>
+        </form>
+      </li>`;
+  }
+  return `
+    <li>
+      <span class="ann-acts">
+        <button class="small ghost" data-act="ann-edit" data-aid="${a.id}">Edit</button>
+        <button class="small danger" data-act="ann-delete" data-aid="${a.id}">Delete</button>
+      </span>
+      <time>${timeOf(a.at)}</time>${esc(a.text)}
+    </li>`;
 }
 
 function roundCard(r) {
@@ -83,6 +110,33 @@ document.addEventListener('click', (e) => {
   }
   const b = e.target.closest('button[data-act]');
   if (!b) return;
+  const aid = b.dataset.aid;
+  if (b.dataset.act === 'ann-edit') {
+    editingAnn = aid;
+    $('feed').innerHTML = A.announcements.map(feedItem).join('');
+    const input = $('ann-edit-text');
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    return;
+  }
+  if (b.dataset.act === 'ann-cancel') {
+    editingAnn = null;
+    return render();
+  }
+  if (b.dataset.act === 'ann-delete') {
+    const a = A.announcements.find((x) => x.id === aid);
+    if (a && confirm(`Take this off the wire?\n\n"${a.text}"`)) {
+      return act(() => adminApi(`/announcements/${aid}`, { method: 'DELETE' }), 'Taken off the wire');
+    }
+    return;
+  }
+  if (b.dataset.act === 'ann-clear') {
+    if (confirm('Clear the whole wire? Every message disappears from the guests\' phones too.')) {
+      editingAnn = null;
+      return act(() => adminApi('/announcements', { method: 'DELETE' }), 'Wire cleared');
+    }
+    return;
+  }
   const rid = b.dataset.rid;
   const r = roundById(rid);
   if (b.dataset.act === 'release') {
@@ -117,6 +171,14 @@ document.addEventListener('submit', async (e) => {
       await adminApi('/announce', { method: 'POST', body: { text } });
       $('announce-text').value = '';
     }, 'Sent to every phone');
+  }
+
+  if (f.id === 'ann-edit-form') {
+    const text = $('ann-edit-text').value;
+    return act(async () => {
+      await adminApi(`/announcements/${f.dataset.aid}`, { method: 'PUT', body: { text } });
+      editingAnn = null;
+    }, 'Wire updated');
   }
 
   if (f.id === 'photo-form') {

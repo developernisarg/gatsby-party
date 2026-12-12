@@ -113,7 +113,9 @@ core.configure({
   files: {
     put: putFile,
     putPart: putFilePart,
-    remove: removeFile,
+    // Vercel stops the function once the answer is sent, so a removal is only noted here and done
+    // before answering, after the state that no longer lists the file has been saved.
+    remove: (name) => { toRemove.push(name); },
     seedFrom: () => false, // images/ is not in the repo: copy the party up with tools/push_to_site.js
   },
 });
@@ -213,23 +215,39 @@ function exclusive(fn) {
   return run;
 }
 
+let toRemove = []; // files the request being run has let go of
+
+async function removeNoted() {
+  const names = toRemove;
+  toRemove = [];
+  await Promise.allSettled(names.map(removeFile));
+}
+
 async function runOnState(event) {
   const until = Date.now() + RETRY_FOR_MS;
   for (let attempt = 0; ; attempt++) {
+    toRemove = [];
     const [raw, stamp] = await redis.eval(READ, [KEY.state, KEY.meta], []);
     core.setState(core.upgradeState(raw ? JSON.parse(raw) : null));
     core.applySchedule();
     const res = await runApp(event, {});
-    if (!core.isDirty() && raw) return toResponse(res);
+    if (!core.isDirty() && raw) {
+      await removeNoted();
+      return toResponse(res);
+    }
     const s = core.getState();
     const meta = JSON.stringify({ version: s.version, nextReleaseAt: core.nextReleaseAt(), rev: crypto.randomUUID() });
     const saved = await redis.eval(SAVE, [KEY.state, KEY.meta], [stamp || '', JSON.stringify(s), meta]);
-    if (Number(saved) === 1) return toResponse(res);
+    if (Number(saved) === 1) {
+      await removeNoted();
+      return toResponse(res);
+    }
     // Someone else saved first: wait a little (longer each time, at random so the waiting requests
     // spread out), then run the request again on their state.
     if (Date.now() > until) break;
     await new Promise((r) => setTimeout(r, Math.random() * Math.min(400, 25 * 2 ** Math.min(attempt, 4))));
   }
+  toRemove = []; // nothing was saved, so the files are still in use
   return json(503, { error: 'The case file is busy. Please try again.', busy: true });
 }
 
