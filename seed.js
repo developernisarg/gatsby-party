@@ -114,7 +114,6 @@ module.exports = {
       title: 'Secrets & Scandals',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
       tiles: [
-        // E waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit A',
           title: 'The Man Behind the Reel',
@@ -149,6 +148,8 @@ module.exports = {
           label: 'Exhibit E',
           title: 'Wires Most Compromising',
           text: 'Somebody has the husband over a barrel, and these wires are positively dripping with threats.',
+          // Made by tools/make_whatsapp_exhibit.py images r2e (the host's phone, chatting with Nisarg).
+          media: { type: 'image', url: '/uploads/exhibit-r2e-whatsapp-1.png', from: 'images/exhibit-r2e-whatsapp-1.png' },
         },
         {
           label: 'Exhibit F',

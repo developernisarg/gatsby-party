@@ -1,6 +1,7 @@
 """Render fake WhatsApp screenshots (someone in the family pestering one of the parents-to-be) for Round I Exhibit D,
-and a friend pestering the mom-to-be (seen on her phone) for Exhibit F.
-Usage: python tools/make_whatsapp_exhibit.py images [d|f]   (default d)"""
+a friend pestering the mom-to-be (seen on her phone) for Exhibit F, and the host pestering Nisarg (seen on the
+host's phone, so the chat is headed "Nisarg") for Round II Exhibit E.
+Usage: python tools/make_whatsapp_exhibit.py images [d|f|r2e]   (default d)"""
 import html, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -91,6 +92,23 @@ SHOTS_F = [
     },
 ]
 
+# Round II Exhibit E: the host's phone (host = outgoing), chatting with Nisarg.
+SHOTS_R2E = [
+    {
+        'clock': '10:21', 'status': 'online', 'name': 'Nisarg', 'blur': False,
+        'msgs': [
+            ('d', 'Today', ''),
+            ('o', 'Bro, come on. You have to tell me the gender.', '10:02 PM'),
+            ('i', "You'll find out at the party. Just wait.", '10:04 PM'),
+            ('o', "I was so sure it was a boy, but now I'm not so confident.", '10:05 PM'),
+            ('i', 'Haha, what happened to all that confidence?', '10:07 PM'),
+            ('o', "That's exactly why I NEED to know before it's too late.", '10:08 PM'),
+            ('i', 'Why does it matter so much?', '10:12 PM'),
+            ('o', "It's important that I'm right. I can't get this wrong!", '10:13 PM'),
+        ],
+    },
+]
+
 TICKS = '<svg class="tk" viewBox="0 0 18 11"><path d="M1 6l3 3 6-7M7 8l1.5 1.5 7-8" fill="none" stroke="#53bdeb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 CSS = """
@@ -104,8 +122,10 @@ body{width:390px;height:844px;font-family:-apple-system,"SF Pro Text","Segoe UI"
 .head{height:56px;background:#f6f6f6;border-bottom:.5px solid #d1d1d1;display:flex;align-items:center;padding:0 14px 0 6px;gap:8px}
 .back{color:#007aff;font-size:30px;line-height:1;width:22px;text-align:center;font-weight:300}
 .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#c79a7a,#6d8fb3);filter:blur(4px)}
+.av.clear{filter:none;background:#dfe5e7;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .who{flex:1}
 .nm{font-weight:600;font-size:16.5px;filter:blur(6px);user-select:none}
+.nm.clear{filter:none;user-select:auto}
 .st{font-size:12.5px;color:#667781;margin-top:1px}
 .st.typ{color:#25a35a}
 .ic{display:flex;gap:22px;color:#007aff}
@@ -130,6 +150,7 @@ PHONE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00
 VIDEO = '<svg width="26" height="22" viewBox="0 0 26 20" fill="none" stroke="#007aff" stroke-width="1.8"><rect x="1.5" y="3.5" width="15" height="13" rx="3"/><path d="M17 9l7-4v10l-7-4"/></svg>'
 CAM = '<svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="#007aff" stroke-width="1.8"><path d="M3 6h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="12" r="4"/></svg>'
 MIC = '<svg width="18" height="24" viewBox="0 0 18 24" fill="none" stroke="#007aff" stroke-width="1.8"><rect x="5" y="1.5" width="8" height="14" rx="4"/><path d="M1.5 11a7.5 7.5 0 0015 0M9 19v4"/></svg>'
+PERSON = '<svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="14" r="7" fill="#fff"/><path d="M4 36c1-8 7-12 14-12s13 4 14 12z" fill="#fff"/></svg>'
 SIG = '<svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>'
 
 
@@ -147,10 +168,14 @@ def bubble(side, text, time):
 
 def page(shot):
     st_cls = 'st typ' if 'typing' in shot['status'] else 'st'
+    blur = shot.get('blur', True)
+    name = html.escape(shot.get('name', 'Name Withheld For Privacy'))
+    av = '<div class="av"></div>' if blur else f'<div class="av clear">{PERSON}</div>'
+    nm_cls = 'nm' if blur else 'nm clear'
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 <div class="status"><span>{shot['clock']}</span><span class="r">{SIG}<span class="bat"><i></i></span></span></div>
-<div class="head"><span class="back">&#8249;</span><div class="av"></div>
-<div class="who"><div class="nm">Name Withheld For Privacy</div><div class="{st_cls}">{shot['status']}</div></div>
+<div class="head"><span class="back">&#8249;</span>{av}
+<div class="who"><div class="{nm_cls}">{name}</div><div class="{st_cls}">{shot['status']}</div></div>
 <div class="ic">{VIDEO}{PHONE}</div></div>
 <div class="chat">{''.join(bubble(*m) for m in shot['msgs'])}</div>
 <div class="bar"><span class="plus">+</span><div class="field"></div>{CAM}{MIC}</div>
@@ -159,7 +184,7 @@ def page(shot):
 
 
 WHICH = sys.argv[2].lower() if len(sys.argv) > 2 else 'd'
-SHOTS = SHOTS_F if WHICH == 'f' else SHOTS
+SHOTS = {'f': SHOTS_F, 'r2e': SHOTS_R2E}.get(WHICH, SHOTS)
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome')
