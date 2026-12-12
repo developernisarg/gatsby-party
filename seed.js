@@ -114,11 +114,12 @@ module.exports = {
       title: 'Secrets & Scandals',
       tagline: 'Everyone had a motive. Most of them had a cocktail.',
       tiles: [
-        // A and E wait for their files: upload them on the host's desk when they arrive.
+        // E waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit A',
           title: 'The Man Behind the Reel',
           text: "Guess who's been burning the midnight oil over the big reveal reel? Why, the husband himself, and he won't let a soul peek.",
+          media: { type: 'video', url: '/uploads/husband-gender-video-editing.mp4', from: 'images/husband-gender-video-editing.mp4' },
         },
         {
           label: 'Exhibit B',
