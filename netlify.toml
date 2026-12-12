@@ -10,10 +10,11 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# No bundler setting: Netlify ships the function and the node_modules it uses as they are (its default
-# for .mjs functions). Forcing esbuild here left express out of the package ("Cannot find module 'express'").
+# The function's package also carries node_modules as a whole: Netlify's packager left express out
+# of it ("Cannot find module 'express'": core.js loads express and multer with require(), which its
+# tracing missed), with or without a bundler setting.
 [functions]
-  included_files = ["seed.js"]
+  included_files = ["seed.js", "node_modules/**"]
 
 [[redirects]]
   from = "/host.html"
