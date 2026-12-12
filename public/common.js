@@ -88,6 +88,7 @@ function uploadWithProgress(path, formData, headers, onProgress) {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else if (xhr.status === 413) reject(new Error('That file is too big for the site. Try a smaller one.'));
       else reject(new Error(data.error || `Upload failed (${xhr.status})`));
     };
     xhr.onerror = () => reject(new Error('Upload failed. Check the connection.'));
@@ -131,22 +132,51 @@ document.addEventListener('click', (e) => {
   if (lb && lb.classList.contains('open') && lb.contains(e.target)) lb.classList.remove('open');
 });
 
-// Shrink big phone photos before upload (GIFs untouched).
-async function shrinkImage(file, maxSide = 1800) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+// Redraws a photo as a JPEG at most maxSide pixels on its long side and at most maxBytes, so any photo
+// uploads: big phone pictures, PNG screenshots, and HEIC where the browser can read it (Safari).
+// GIFs stay as they are (animation). A picture the browser cannot read stops with a clear message.
+function loadAsImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('unreadable'));
+    img.src = url;
+  });
+}
+
+async function shrinkImage(file, maxSide = 1800, maxBytes = 3e6) {
+  if (file.type === 'image/gif') return file;
+  const plain = /^image\/(jpeg|png|webp)$/.test(file.type);
+  let pic = null;
   try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    if (scale === 1 && file.size < 3e6) return file;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+    pic = await createImageBitmap(file);
   } catch {
-    return file;
+    pic = await loadAsImage(file).catch(() => null);
   }
+  if (!pic) {
+    if (plain && file.size <= maxBytes) return file;
+    const heic = /\.(heic|heif)$/i.test(file.name) || /hei[cf]/.test(file.type);
+    throw new Error(`${file.name}: this browser cannot open that picture${heic ? ' (an iPhone HEIC photo)' : ''}. Save it as a JPEG and try again.`);
+  }
+  const w = pic.width || pic.naturalWidth;
+  const h = pic.height || pic.naturalHeight;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  if (scale === 1 && plain && file.size <= maxBytes) return file;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff'; // see-through parts of a PNG become white, not black
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(pic, 0, 0, canvas.width, canvas.height);
+  let blob = null;
+  for (const q of [0.85, 0.75, 0.6, 0.45]) {
+    blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= maxBytes) break;
+  }
+  if (!blob) throw new Error(`${file.name}: could not be prepared for upload. Save it as a JPEG and try again.`);
+  return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
 
 function mediaHtml(media, alt) {

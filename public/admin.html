@@ -34,31 +34,16 @@
           <input id="announce-text" class="grow" maxlength="300" placeholder="The bar is now accepting confessions.">
           <button type="submit">Announce</button>
         </form>
+        <ul id="feed" class="feed" style="margin-top:12px"></ul>
       </div>
 
       <h2 class="center" style="margin-top:28px">The Rounds</h2>
       <div id="rounds"></div>
 
       <div class="card">
-        <h2>The Detectives</h2>
-        <p class="small muted">Everyone who has joined. Removing a detective deletes their answers.</p>
-        <div class="scroll-x">
-          <table>
-            <thead><tr><th>Detective</th><th class="num">Joined</th><th class="num">Answers</th><th></th></tr></thead>
-            <tbody id="board"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Answers</h2>
-        <p class="small muted">Green = counted correct, red = not. Tap a cell to rule on it yourself: accept → reject → back to automatic. ★ marks your rulings. Hover a column for the question and its accepted answers.</p>
-        <div class="scroll-x"><table class="grid-table" id="grid"></table></div>
-      </div>
-
-      <div class="card">
         <h2>The Usual Suspects (Photos tab)</h2>
-        <p class="small muted">Only you add photos here; guests see them on the Photos tab. Choose several at once if you like; the caption applies to each, and you can edit captions below.</p>
+        <p class="small muted">Guests see these on the Photos tab. Choose several at once if you like; the caption applies to each.
+          Big photos are shrunk before they are sent.</p>
         <form id="photo-form" class="row" style="margin:8px 0 14px;align-items:flex-end">
           <input id="photo-file" type="file" accept="image/*" multiple required>
           <input id="photo-caption" class="grow" maxlength="140" placeholder="Caption (optional)">
@@ -68,69 +53,7 @@
         <div id="photo-msg" class="feedback small"></div>
         <div id="photos" class="gallery"></div>
       </div>
-
-      <form class="card" id="case-form">
-        <h2>The Case File</h2>
-        <label for="c-dept">Club name (shown above the title)</label>
-        <input id="c-dept" name="department" maxlength="120">
-        <label for="c-no">Case number</label>
-        <input id="c-no" name="caseNo" maxlength="120">
-        <label for="c-title">Title</label>
-        <input id="c-title" name="title" maxlength="160">
-        <label for="c-intro">Case description (blank line = new paragraph; a line starting with "# " = heading)</label>
-        <textarea id="c-intro" name="intro" rows="12" maxlength="8000"></textarea>
-        <div style="margin-top:10px"><button type="submit">Save Case File</button></div>
-      </form>
-
-      <div class="card">
-        <h2>From the Wire</h2>
-        <ul id="feed" class="feed"></ul>
-      </div>
     </main>
-  </div>
-
-  <!-- Question editor -->
-  <div id="q-modal" class="modal-bg">
-    <form class="card" id="q-form">
-      <h2 id="q-modal-title">Question</h2>
-      <label for="q-prompt">Question</label>
-      <textarea id="q-prompt" rows="3" maxlength="1000" required></textarea>
-      <label for="q-type">Answer style</label>
-      <select id="q-type">
-        <option value="text">Written answer</option>
-        <option value="choice">Multiple choice (pick one)</option>
-        <option value="multi">Pick several (e.g. suspects)</option>
-        <option value="match">A motive for each pick (follows a "pick several" question)</option>
-      </select>
-      <div id="q-options-wrap">
-        <label for="q-options">Choices (one per line)</label>
-        <textarea id="q-options" rows="5"></textarea>
-      </div>
-      <div id="q-max-wrap">
-        <label for="q-max">Most picks allowed</label>
-        <input id="q-max" type="number" min="1" max="50" value="10">
-        <label for="q-penalty">Points taken off per wrong pick</label>
-        <input id="q-penalty" type="number" min="0" max="1000" value="10">
-      </div>
-      <div id="q-source-wrap">
-        <label for="q-source">Follows which "pick several" question</label>
-        <select id="q-source"></select>
-      </div>
-      <label for="q-answers">Accepted answers (one per line; leave empty to settle later)</label>
-      <textarea id="q-answers" rows="3"></textarea>
-      <p class="small muted" id="q-hint"></p>
-      <label for="q-points">Points</label>
-      <input id="q-points" type="number" min="0" max="1000" value="10">
-      <label class="check"><input type="checkbox" id="q-any"> Points for any answer: no right answer needed.</label>
-      <label for="q-extra">Extra points you can give an answer you love (♥ in the Answers table; 0 = none)</label>
-      <input id="q-extra" type="number" min="0" max="1000" value="0">
-      <label class="check"><input type="checkbox" id="q-main"> Main question (who has the envelope / motive): shown first on the Answers page and stays open until the last round closes.</label>
-      <div class="row" style="margin-top:14px">
-        <button type="submit">Save</button>
-        <button type="button" class="ghost" id="q-cancel">Cancel</button>
-        <span id="q-error" class="feedback bad"></span>
-      </div>
-    </form>
   </div>
 
   <div id="lightbox" class="lightbox"><img alt=""><div class="cap"></div></div>

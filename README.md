@@ -53,25 +53,26 @@ goes through, so nothing is lost.
 
 ## The host (`/admin.html`)
 
-- **Release** each round by hand, or **set a timer** so it opens by itself.
-- **Close answers** on a round to make its answers final (closing the last round closes the case); **re-seal** a round to hide it again.
-- **Edit every exhibit**: label, title, text, and upload an image or video (MP4 is safest; iPhone
-  `.MOV` files may not play on Android phones).
-- **Questions** per round, four styles: written answers, multiple choice, **pick several** (e.g. "Who's who?
-  Identify all the suspects", up to a set number of picks; points per right pick, and a set number taken off per wrong pick, so the
-  score can go below zero: Bonus Question 1 is +5 / −5) and **a motive for each pick** (follows a pick-several question; accepted answers are lines like
-  `Uncle: money / inheritance`, points per right motive). "Points for any answer" gives a question's points to
-  any answer at all (Bonus Question 2: 10), and "extra points" lets the host add more for an answer they love
-  (Bonus Question 2: +10, the ♥ in the Answers table). Written answers (case, spacing and punctuation ignored; one typo forgiven
-  on answers of five or more letters) or multiple choice. Leave accepted answers empty to settle a
-  question later. The two main questions (whodunnit, motive) work that way: tick "Main question",
-  settle their answers at the reveal. The side
-  bet in Round III ("Make the final guess": Boy or Girl, 20 points) is settled when the envelope is opened.
-- **Answers table**: every detective's answers (hover for the time submitted), green or red. Tap a cell to accept or reject an answer
-  yourself (for creative spellings). On a question with extra points, tap ♥ to love an answer (tap again to take
-  it back); a guest changing that answer clears it.
-- **The Detectives**: everyone who has joined, when, and how many answers they have filed; remove a guest there.
-- Wire-service announcements to every phone, case-file text, guest moderation, and the suspects' photos.
+The host's desk does three things, and edits or deletes nothing:
+
+- **Wire Service**: send an announcement to every phone; the ones already sent are listed below it.
+- **The Rounds**: release a round, or re-seal it to hide it again (guests' answers are kept).
+- **Photos**: add photos to the Photos tab, with an optional caption. Every photo is turned into a JPEG of at
+  most 1800 px and 3 MB in the browser first, so big phone pictures and screenshots go through; an iPhone
+  HEIC photo works where the browser can open it (Safari), and anywhere else the page asks for a JPEG.
+
+Exhibits, questions, the case file and guests are set in `seed.js` and through the host API (`/api/admin/...`,
+PIN in the `x-admin-pin` header); there are no answer timers, closing of answers or answer rulings on the desk.
+
+## Questions and scoring
+
+Four styles: written answers (case, spacing and punctuation ignored; one typo forgiven on answers of five or
+more letters), multiple choice, **pick several** (points per right pick, and a set number taken off per wrong
+pick, so the score can go below zero: Bonus Question 1 is +5 / −5) and **a motive for each pick** (follows a
+pick-several question; accepted answers are lines like `Uncle: money / inheritance`, points per right motive).
+"Points for any answer" gives a question's points to any answer at all (Bonus Question 2: 10). The two main
+questions (whodunnit, motive: 60 and 80 points) are settled at the reveal; the side bet in Round III ("Make the
+final guess": Boy or Girl, 20 points) is settled when the envelope is opened.
 
 ## Content
 
