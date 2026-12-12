@@ -74,7 +74,7 @@ module.exports = {
         {
           label: 'Exhibit A',
           title: 'A Receipt, Strictly Hush-Hush',
-          text: 'Who goes shopping for the baby before the envelope has even been opened, darling?',
+          text: 'Who goes shopping for the baby before the envelope has even been opened?',
           media: { type: 'image', url: '/uploads/round1-receipt-boy.jpeg', from: 'images/round1-receipt-boy.jpeg' },
         },
         {
@@ -124,7 +124,7 @@ module.exports = {
         {
           label: 'Exhibit B',
           title: 'A Sketch by a Small Hand',
-          text: "Drawn by a very small artist with a very big secret. Look closely at what's tucked inside, darling.",
+          text: "Drawn by a very small artist with a very big secret. Look closely at what's tucked inside.",
           media: { type: 'image', url: '/uploads/laptop-bag.jpeg', from: 'images/laptop-bag.jpeg' },
         },
         {
@@ -193,7 +193,7 @@ module.exports = {
         {
           label: 'Exhibit A',
           title: 'Caught Peeking by Torchlight',
-          text: "Somebody couldn't wait and held the secret up to the light. First just a hand, darling... and then a face!",
+          text: "Somebody couldn't wait and held the secret up to the light. First just a hand... and then a face!",
           media: {
             type: 'gallery',
             items: [2, 1].map((n) => ({ type: 'image', url: `/uploads/gargi_${n}.jpeg`, from: `images/gargi_${n}.jpeg` })),
@@ -220,14 +220,14 @@ module.exports = {
         {
           label: 'Exhibit E',
           title: 'The Envelope, at Long Last',
-          text: 'Not every secret lives on a screen, darling. Some are tucked away in plain sight.',
+          text: 'Not every secret lives on a screen. Some are tucked away in plain sight.',
           // The same envelope as Exhibit C (plain, golden heart in the bottom-left corner) lying on the real wood from that photo.
           media: { type: 'image', url: '/uploads/round3-envelope-table.jpeg', from: 'images/round3-envelope-table.jpeg' },
         },
       ],
       questions: [
         {
-          prompt: 'The side bet. Gambling is frowned upon, darling, but everyone is doing it. Make the final guess.',
+          prompt: 'The side bet. Gambling is frowned upon, but everyone is doing it. Make the final guess.',
           options: ['Boy', 'Girl'],
           answers: [],
           points: 20,
