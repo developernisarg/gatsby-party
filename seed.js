@@ -95,11 +95,12 @@ module.exports = {
           text: 'Somebody was seen splicing the big reveal reel after hours. Whatever were they cutting, darling?',
           media: { type: 'video', url: '/uploads/gender_edit.mp4', from: 'images/gender_edit.mp4' },
         },
-        // E waits for its file: upload it on the host's desk when it arrives.
         {
           label: 'Exhibit E',
           title: 'A Phonograph Recording, Most Indiscreet',
           text: "Somebody's whispers were caught on the phonograph. Lean in close, and mind who's listening.",
+          // images/host_cropped.mp4 made 720 x 1280 for phones (1.4 MB instead of 32 MB).
+          media: { type: 'video', url: '/uploads/host_cropped-web.mp4', from: 'images/host_cropped-web.mp4' },
         },
       ],
       // The two main questions open with Round I and stay open until the last round closes.
