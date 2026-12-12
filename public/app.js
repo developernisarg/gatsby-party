@@ -15,6 +15,11 @@ const saveDetective = (t, name) => {
   saved = [{ token: t, name }, ...saved.filter((d) => d.token !== t)].slice(0, 8);
   store.set('gp-saved', saved);
 };
+// The newest wire message each detective has seen (the bell's dot counts the ones after it).
+const wireRead = store.get('gp-wire-read', {});
+const readAt = () => (token && wireRead[token]) || 0;
+let freshIds = new Set(); // messages that were new when the bell was tapped: marked until the guest moves on
+let goWire = false; // scroll to the wire once the case file is on screen
 const forgetDetective = (t) => {
   saved = saved.filter((d) => d.token !== t);
   store.set('gp-saved', saved);
@@ -82,6 +87,11 @@ function render() {
   }
 
   $('tabs').classList.toggle('hidden', !S.me);
+  updateBell();
+  if (goWire && route.name === 'home' && S.me) {
+    goWire = false;
+    requestAnimationFrame(showWire);
+  }
   const tab = route.name === 'round' ? 'home' : route.name;
   document.querySelectorAll('#tabs .tab-row a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   // A shortcut to each round, above the menu, as soon as the host opens it.
@@ -92,7 +102,48 @@ function render() {
   tick();
 }
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => {
+  if (parseRoute().name !== 'home') freshIds = new Set();
+  render();
+});
+
+// ---------------------------------------------------------------- the bell (top right)
+// A dot counts the wire messages this detective has not seen; tapping it goes down to the wire on the
+// case file, marks the new ones there, and clears the dot.
+function updateBell() {
+  const n = S.me ? S.announcements.filter((a) => a.at > readAt()).length : 0;
+  $('bell').classList.toggle('hidden', !S.me);
+  $('bell-dot').hidden = !n;
+  $('bell-dot').textContent = n > 9 ? '9+' : String(n);
+  $('bell').setAttribute('aria-label', n ? `Announcements, ${n} new` : 'Announcements');
+}
+
+function markWireRead() {
+  const newest = S.announcements[0];
+  if (!token || !newest) return;
+  wireRead[token] = Math.max(readAt(), newest.at);
+  store.set('gp-wire-read', wireRead);
+}
+
+function showWire() {
+  const card = $('wire');
+  if (!card) return;
+  views.home.update(); // shows the messages just marked new
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.remove('flash');
+  void card.offsetWidth; // restart the glow
+  card.classList.add('flash');
+}
+
+$('bell').addEventListener('click', () => {
+  if (!S || !S.me) return;
+  freshIds = new Set(S.announcements.filter((a) => a.at > readAt()).map((a) => a.id));
+  markWireRead();
+  updateBell();
+  if (parseRoute().name === 'home') return showWire();
+  goWire = true;
+  location.hash = '#/';
+});
 
 // ---------------------------------------------------------------- views
 
@@ -118,7 +169,7 @@ views.home = {
       ? `<h2 class="center">The Clues</h2>
          <div class="rounds" id="h-rounds"></div>
          <div class="cta stack" id="h-links"></div>
-         <div class="card"><h3>From the Wire</h3><ul class="feed" id="h-feed"></ul></div>`
+         <div class="card" id="wire"><h3>From the Wire</h3><ul class="feed" id="h-feed"></ul></div>`
       : `<form class="card" id="join-form">
            <h2>Join the Case, Detective</h2>
            <p class="muted">Every guest is a detective tonight. Give your name (aliases are allowed, provided they are amusing) and you're on the case.</p>
@@ -153,8 +204,10 @@ views.home = {
     const anyOpen = S.rounds.some((r) => r.released);
     $('h-links').innerHTML = anyOpen ? '<a class="btn wide" href="#/statement">Submit Your Answers</a>' : '';
 
+    const unread = S.announcements.filter((a) => a.at > readAt()).length;
     $('h-feed').innerHTML = S.announcements.length
-      ? S.announcements.slice(0, 6).map((a) => `<li><time>${timeOf(a.at)}</time>${esc(a.text)}</li>`).join('')
+      ? S.announcements.slice(0, Math.max(6, unread, freshIds.size)).map((a) => `
+          <li class="${freshIds.has(a.id) ? 'new' : ''}"><time>${timeOf(a.at)}</time>${esc(a.text)}${freshIds.has(a.id) ? ' <span class="new-tag">New</span>' : ''}</li>`).join('')
       : '<li class="empty">Quiet, for now. Suspiciously so.</li>';
   },
 };
@@ -630,6 +683,9 @@ function announce() {
   if (!firstLoad && S.me) {
     toast((latest.kind === 'host' ? '📣 ' : '') + latest.text);
     playJingle();
+    $('bell').classList.remove('ring');
+    void $('bell').offsetWidth;
+    $('bell').classList.add('ring');
   }
   lastAnnouncementAt = latest.at;
   store.set('gp-last-ann-at', lastAnnouncementAt);
