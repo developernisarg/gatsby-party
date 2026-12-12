@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12",
+    "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^2.9.0",
     "express": "^4.21.2",
     "multer": "^2.0.2",
     "serverless-http": "^4.0.0"

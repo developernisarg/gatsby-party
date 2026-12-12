@@ -37,6 +37,24 @@ Made for 40+ guests at once: there is no limit per Wi-Fi, and when many guests s
 (everyone joining, or submitting answers at the bell), each save is retried on the newest data until it
 goes through, so nothing is lost.
 
+## On Vercel (the same site, another host)
+
+`vercel.json` sets it up: the pages in `public/` are static files and `/api/*` and `/uploads/*` go to one
+function (`api/index.mjs`) running the same game. The party is kept in Upstash Redis and photos and videos
+in Vercel Blob; phones load pictures and video straight from Blob's CDN.
+
+1. On vercel.com: Add New > Project, import this GitHub repository (leave the framework as "Other").
+2. In the project, Storage: create an **Upstash for Redis** database and a **Blob** store (public), and
+   connect both to the project. Their settings are added for you.
+3. Settings > Environment Variables: add `ADMIN_PIN` (the host's PIN). Then redeploy, so the stores and
+   the PIN are picked up.
+4. Copy this computer's party up: `$env:ADMIN_PIN='<pin>'; node tools/push_to_site.js https://<project>.vercel.app`
+
+Limits there: an upload from the host's desk is at most 4 MB (Vercel takes at most 4.5 MB per request;
+photos are shrunk in the browser first). `push_to_site.js` sends big files in 2 MB pieces and the site
+puts them back together into one file. Same 40+ guests design as on Netlify. Every push to `main` deploys
+both sites.
+
 ## Guests (`/`)
 
 - **Case**: a "Hello, Detective" welcome, the case summary and rules, and the three rounds. Sealed rounds show a lock, or a countdown

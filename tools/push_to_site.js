@@ -1,5 +1,5 @@
-// Copies this computer's party (data/state.json and the files in data/uploads) to a deployed site,
-// e.g. the Netlify one. Everything there is replaced. Guests are left behind unless --keep-guests.
+// Copies this computer's party (data/state.json and the files in data/uploads) to a deployed site:
+// the Netlify one or the Vercel one. Everything there is replaced. Guests are left behind unless --keep-guests.
 //
 // Usage (PowerShell):  $env:ADMIN_PIN = '<the site's host PIN>'; node tools/push_to_site.js https://your-site.netlify.app
 //        (bash):       ADMIN_PIN=<pin> node tools/push_to_site.js https://your-site.netlify.app [--keep-guests]
@@ -11,7 +11,7 @@ const site = (process.argv.find((a) => /^https?:\/\//.test(a)) || '').replace(/\
 const keepGuests = process.argv.includes('--keep-guests');
 const pin = process.env.ADMIN_PIN;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
-const PIECE = 2 * 1024 * 1024; // files are sent in pieces of this size (the Netlify site keeps them so)
+const PIECE = 2 * 1024 * 1024; // files are sent in pieces of this size (Netlify keeps them so; Vercel joins them)
 const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
 
 if (!site || !pin) {
